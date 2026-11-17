@@ -9,8 +9,8 @@ import { IMAGE_ID_PATTERN, PHOTOS_PER_KIND } from '../utils/sampling';
 
 /*
  * Module 5 photographs: the blood drop on blotting paper and the plasma vial against the light box. Each blood timepoint
- * takes up to PHOTOS_PER_KIND (4) of each, numbered 1-4 (`shot`) and all filed under the timepoint's one image ID, as on
- * the paper CRF: up to 72 per participant. Photos are optional; locking Module 5 does not depend on them. Records
+ * takes up to PHOTOS_PER_KIND (6) of each, numbered 1-6 (`shot`) and all filed under the timepoint's one image ID, as on
+ * the paper CRF: up to 108 per participant. Photos are optional; locking Module 5 does not depend on them. Records
  * from before numbering have no `shot` and count as photo 1. The picture files are kept on disk, outside the
  * database (they would make every hourly database backup large); the database keeps a record of each one. Files are
  * named by their content (SHA-256), never changed and never deleted: a replaced photo stays on record.

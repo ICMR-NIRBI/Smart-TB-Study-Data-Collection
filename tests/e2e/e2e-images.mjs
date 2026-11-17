@@ -155,26 +155,26 @@ current = (await ph(`/api/participants/${uid}/images`)).json.photos;
 check('an unfinished ID on the form leaves the photo without one (never a wrong one)', current.find((p) => p.kind === 'blood')?.imageId === '', JSON.stringify(current));
 await setIds({ 0: { bloodImg: '0777' } });
 
-// --- up to 4 numbered photos of each kind per timepoint, all under one image ID
+// --- up to 6 numbered photos of each kind per timepoint, all under one image ID
 const shotPic = (n) => Buffer.concat([jpeg, Buffer.from(`shot-${n}`)]);
 r = await upload(ph, uid, { timepoint: '2', kind: 'plasma', imageId: '0302', shot: 0, bytes: shotPic(0) });
 check('photo number 0 is refused', r.status === 400, `${r.status}`);
-r = await upload(ph, uid, { timepoint: '2', kind: 'plasma', imageId: '0302', shot: 5, bytes: shotPic(5) });
-check('so is photo number 5', r.status === 400, `${r.status}`);
-for (const n of [1, 2, 3, 4]) {
+r = await upload(ph, uid, { timepoint: '2', kind: 'plasma', imageId: '0302', shot: 7, bytes: shotPic(7) });
+check('so is photo number 7', r.status === 400 && /1 to 6/.test(r.json.error ?? ''), `${r.status} ${JSON.stringify(r.json)}`);
+for (const n of [1, 2, 3, 4, 5, 6]) {
   r = await upload(ph, uid, { timepoint: '2', kind: 'plasma', imageId: '0302', shot: n, bytes: shotPic(n) });
-  check(`photo ${n} of 4 is stored`, r.status === 200 && r.json.photo?.shot === n && r.json.photo.imageId === '0302', `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+  check(`photo ${n} of 6 is stored`, r.status === 200 && r.json.photo?.shot === n && r.json.photo.imageId === '0302', `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
 }
 let at2 = (await ph(`/api/participants/${uid}/images`)).json.photos.filter((p) => p.timepoint === '2' && p.kind === 'plasma');
-check('all four are listed, in order', at2.map((p) => p.shot).join(',') === '1,2,3,4', JSON.stringify(at2.map((p) => p.shot)));
+check('all six are listed, in order', at2.map((p) => p.shot).join(',') === '1,2,3,4,5,6', JSON.stringify(at2.map((p) => p.shot)));
 const third = at2.find((p) => p.shot === 3);
 r = await upload(ph, uid, { timepoint: '2', kind: 'plasma', imageId: '0302', shot: 3, bytes: shotPic('3b') });
 at2 = (await ph(`/api/participants/${uid}/images`)).json.photos.filter((p) => p.timepoint === '2' && p.kind === 'plasma');
-check('replacing photo 3 leaves photos 1, 2 and 4 alone', r.status === 200 && at2.length === 4 && !at2.some((p) => p.id === third.id) && at2.find((p) => p.shot === 3)?.id === r.json.photo.id, JSON.stringify(at2.map((p) => [p.shot, p.id.slice(0, 6)])));
+check('replacing photo 3 leaves the other five alone', r.status === 200 && at2.length === 6 && !at2.some((p) => p.id === third.id) && at2.find((p) => p.shot === 3)?.id === r.json.photo.id, JSON.stringify(at2.map((p) => [p.shot, p.id.slice(0, 6)])));
 check('the old photo 3 stays on record as replaced', !!(await db.photos(uid)).find((p) => p._id === third.id)?.replaced_at);
 r = await setIds({ 2: { plasmaImg: '0399' } });
 at2 = (await ph(`/api/participants/${uid}/images`)).json.photos.filter((p) => p.timepoint === '2' && p.kind === 'plasma');
-check('changing the image ID on the form moves all four photos with it', r.status === 200 && at2.length === 4 && at2.every((p) => p.imageId === '0399'), JSON.stringify(at2.map((p) => p.imageId)));
+check('changing the image ID on the form moves all six photos with it', r.status === 200 && at2.length === 6 && at2.every((p) => p.imageId === '0399'), JSON.stringify(at2.map((p) => p.imageId)));
 const before1 = (await ph(`/api/participants/${uid}/images`)).json.photos.find((p) => p.timepoint === '0' && p.kind === 'blood');
 check('photos sent without a number count as photo 1', before1?.shot === 1, JSON.stringify(before1));
 r = await upload(ph, uid, { timepoint: '0', kind: 'blood', imageId: '0777', shot: 2, bytes: shotPic('0-2') });
@@ -212,7 +212,7 @@ await db.completeModules(uid, [5]);
 r = await upload(ph, uid, { timepoint: '1' });
 check('no new photos once Module 5 is locked', r.status === 409, `${r.status} ${JSON.stringify(r.json)}`);
 r = await pk(`/api/participants/${uid}/images`);
-check('but they can still be seen', r.status === 200 && r.json.photos?.length === 8, `${r.status} ${r.json.photos?.length}`);
+check('but they can still be seen', r.status === 200 && r.json.photos?.length === 10, `${r.status} ${r.json.photos?.length}`);
 
 await db.close();
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -63,9 +63,9 @@ function postWithProgress(url: string, form: FormData, onProgress: (fraction: nu
 }
 
 /**
- * Up to PHOTOS_PER_KIND (4) photos of one kind (blood drop or plasma vial) at a timepoint, all under its image ID.
- * Four numbered tiles: tap one to choose it, then Take photo / Upload fills it (or replaces what is there). The first
- * empty tile is chosen to begin with, so taking photos one after another just fills 1, 2, 3, 4. All are optional.
+ * Up to PHOTOS_PER_KIND (6) photos of one kind (blood drop or plasma vial) at a timepoint, all under its image ID.
+ * Six numbered tiles: tap one to choose it, then Take photo / Upload fills it (or replaces what is there). The first
+ * empty tile is chosen to begin with, so taking photos one after another just fills 1, 2, 3 ... 6. All are optional.
  */
 export function PhotoSlot({ uid, timepoint, kind, imageId, photos, readOnly, onSaved }: PhotoSlotProps) {
   const camera = useRef<HTMLInputElement>(null);
@@ -135,7 +135,7 @@ export function PhotoSlot({ uid, timepoint, kind, imageId, photos, readOnly, onS
         </span>
         {photos.length > 0 && <span className="text-ink-muted">optional</span>}
       </div>
-      <div className="grid grid-cols-4 gap-2" role="group" aria-label={`${what}s, ${timepoint} h`}>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label={`${what}s, ${timepoint} h`}>
         {shots.map((n) => {
           const ph = byShot.get(n);
           const isChosen = !readOnly && n === chosen;
