@@ -163,11 +163,20 @@ check('and the edit history stays', relocked?.edits.length === 1);
 
 // --- Module 2: only the PI signs off
 const crit = (await get(ro, p1.uid)).json.participant.data.m2;
-const eligible = { inclusion: Object.fromEntries(Object.keys(crit.inclusion).map((k) => [k, 'yes'])), exclusion: Object.fromEntries(Object.keys(crit.exclusion).map((k) => [k, 'no'])), investigatorName: 'Dr Test', signDate: '2026-10-30' };
+const eligible = { inclusion: Object.fromEntries(Object.keys(crit.inclusion).map((k) => [k, 'yes'])), exclusion: Object.fromEntries(Object.keys(crit.exclusion).map((k) => [k, 'no'])), investigatorName: 'Dr Test', signDate: '' };
+const isoDay = (offset = 0) => { const d = new Date(Date.now() + offset * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+eligible.signDate = isoDay();
 r = await patch(ro, p1.uid, 2, eligible);
 check('a research officer prepares Module 2', r.status === 200, `${r.status} ${JSON.stringify(r.json)}`);
 r = await act(ro, p1.uid, 2, { action: 'complete' });
 check('but cannot sign it off', r.status === 403 && /Only the PI/.test(r.json.error), `${r.status} ${JSON.stringify(r.json)}`);
+r = await patch(ro, p1.uid, 2, { signDate: isoDay(1) });
+r = await act(pi, p1.uid, 2, { action: 'complete' });
+check('a sign-off date in the future is refused', r.status === 422 && r.json.details?.signDate === 'Cannot be in the future', `${r.status} ${JSON.stringify(r.json)}`);
+r = await patch(ro, p1.uid, 2, { signDate: '2000-01-01' });
+r = await act(pi, p1.uid, 2, { action: 'complete' });
+check('a sign-off date before screening is refused', r.status === 422 && r.json.details?.signDate === 'Cannot be before screening date', `${r.status} ${JSON.stringify(r.json)}`);
+r = await patch(ro, p1.uid, 2, { signDate: isoDay() });
 r = await act(pi, p1.uid, 2, { action: 'complete' });
 check('the PI signs it off', r.status === 200 && r.json.participant.meta[2].completed && r.json.participant.meta[2].completedBy === pi.name, `${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
 check('an eligible participant moves on to Module 3', r.json.participant.data.m10.status !== 'discontinued');

@@ -28,6 +28,16 @@ function needNumber(e: Errors, key: string, v: string, range?: [number, number],
   if (range && (n < range[0] || n > range[1])) e[key] = `Expected ${range[0]}–${range[1]}${unit ? ` ${unit}` : ''}`;
 }
 
+/** Sign-off date: required, not in the future, not before screening. */
+function needSignDate(e: Errors, v: string, p: Participant) {
+  need(e, 'signDate', v);
+  if (!v) return;
+  const today = new Date();
+  const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  if (v > t) e.signDate = 'Cannot be in the future';
+  else if (p.data.m1.screeningDate && v < p.data.m1.screeningDate) e.signDate = 'Cannot be before screening date';
+}
+
 function needTime(e: Errors, key: string, v: string) {
   if (!v) e[key] = REQUIRED;
   else if (!isValidTime(v)) e[key] = 'Use 24-h HH:MM';
@@ -63,7 +73,7 @@ function v2(p: Participant): Errors {
   INCLUSION_CRITERIA.forEach((c) => need(e, `inc.${c.key}`, d.inclusion[c.key] ?? '', 'Answer Yes or No'));
   EXCLUSION_CRITERIA.forEach((c) => need(e, `exc.${c.key}`, d.exclusion[c.key] ?? '', 'Answer Yes or No'));
   need(e, 'investigatorName', d.investigatorName.trim());
-  need(e, 'signDate', d.signDate ?? '');
+  needSignDate(e, d.signDate ?? '', p);
   return e;
 }
 
@@ -91,13 +101,14 @@ function v3(p: Participant): Errors {
   if (!d.fbs.trim() && !d.rbs.trim()) e.fbs = 'Enter FBS or RBS';
   if (d.fbs.trim()) needNumber(e, 'fbs', d.fbs, [20, 700], 'mg/dL');
   if (d.rbs.trim()) needNumber(e, 'rbs', d.rbs, [20, 900], 'mg/dL');
-  needNumber(e, 'hba1c', d.hba1c, [3, 20], '%');
+  if (d.hba1c.trim()) needNumber(e, 'hba1c', d.hba1c, [3, 20], '%');
   need(e, 'diabetes', d.diabetes);
   need(e, 'smear', d.smear);
   need(e, 'mtbDetected', d.mtbDetected);
   need(e, 'rifResistance', d.rifResistance);
   if (d.rifResistance === 'detected') e.rifResistance = 'Rifampicin resistance detected — participant is ineligible';
   (['micR', 'micH', 'micZ', 'micE'] as const).forEach((k) => {
+    if (!d[k].trim()) return; // baseline MIC is optional
     needNumber(e, k, d[k]);
     if (!e[k] && Number(d[k]) <= 0) e[k] = 'Must be greater than 0';
   });
@@ -148,7 +159,7 @@ function v5(p: Participant): Errors {
     }
   });
   need(e, 'signerName', d.signerName.trim());
-  need(e, 'signDate', d.signDate ?? '');
+  needSignDate(e, d.signDate ?? '', p);
   return e;
 }
 
@@ -169,7 +180,7 @@ function v6(p: Participant): Errors {
     need(e, `pkFailure.${drug.key}`, d.pkFailure[drug.key]);
   });
   need(e, 'scientistName', d.scientistName.trim());
-  need(e, 'signDate', d.signDate ?? '');
+  needSignDate(e, d.signDate ?? '', p);
   return e;
 }
 
@@ -249,7 +260,7 @@ function v10(p: Participant): Errors {
   }
   need(e, 'attest', d.attest, 'PI attestation is required');
   need(e, 'piName', d.piName.trim());
-  need(e, 'signDate', d.signDate ?? '');
+  needSignDate(e, d.signDate ?? '', p);
   return e;
 }
 

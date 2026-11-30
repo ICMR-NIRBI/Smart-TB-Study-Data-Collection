@@ -115,7 +115,7 @@ export function Module3Baseline({ participant, data, update, readOnly, errors, o
                   unit={f.unit}
                   value={data[f.key]}
                   onChange={num(f.key)}
-                  required={f.key !== 'fbs' && f.key !== 'rbs'}
+                  required={f.key !== 'fbs' && f.key !== 'rbs' && f.key !== 'hba1c'}
                   readOnly={readOnly}
                   error={errors[f.key]}
                   warning={warnings[f.key]}
@@ -193,7 +193,6 @@ export function Module3Baseline({ participant, data, update, readOnly, errors, o
                 unit="μg/mL"
                 value={data[d.micKey]}
                 onChange={num(d.micKey)}
-                required
                 readOnly={readOnly}
                 error={errors[d.micKey]}
               />
