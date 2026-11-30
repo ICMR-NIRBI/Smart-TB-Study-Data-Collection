@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ApiError } from './errors';
+import { isDemoOpen } from '../data/demoFlag';
+import { demoUploadDir } from './demo';
 import type { Reads, Tx } from './mongo/tx';
 import { assertModuleEditable, type ActingUser } from './participants';
 import { TIMEPOINTS } from '../data/timepoints';
@@ -56,7 +58,9 @@ interface ImageDoc {
   replaced_by: string | null;
 }
 
-export const uploadDir = () => process.env.SMARTTB_UPLOAD_DIR ?? join(process.cwd(), '.uploads');
+export const realUploadDir = () => process.env.SMARTTB_UPLOAD_DIR ?? join(process.cwd(), '.uploads');
+/** Where photo files live: a separate folder in demo mode (wiped with the demo data). */
+export const uploadDir = () => (isDemoOpen() ? demoUploadDir(realUploadDir()) : realUploadDir());
 
 /** The picture type from its first bytes (not from the name or what the browser says). */
 function detectType(buf: Buffer): { mime: string; ext: string } | null {

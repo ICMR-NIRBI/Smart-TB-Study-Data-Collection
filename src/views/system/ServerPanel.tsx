@@ -211,7 +211,7 @@ export function ServerPanel({
                 <span className={`rounded-full px-2 py-0.5 text-xs ${site?.demo.on ? 'bg-brand-600 text-white' : 'bg-canvas text-ink-muted'}`}>{site?.demo.on ? 'On' : 'Off'}</span>
               </p>
               <p className="text-sm text-ink-muted">
-                For a demonstration: every account sees all 10 modules unlocked, with Previous / Next through them. Saving and locking still follow each role and the module order, so real records are safe.
+                For training: every account can fill in, lock and reopen all 10 modules and enrol test participants, whatever its role. Everything goes to a separate demo sandbox; real records are hidden and untouched. Turning demo mode off wipes everything entered during the demo.
               </p>
               {site?.demo.on && site.demo.since && (
                 <p className="mt-1 text-sm text-brand-800">
@@ -225,7 +225,7 @@ export function ServerPanel({
               onClick={() => void demo(!site?.demo.on)}
               disabled={dBusy || !site}
             >
-              {site?.demo.on ? 'Turn demo mode off' : 'Open all modules'}
+              {site?.demo.on ? 'Turn demo mode off and wipe demo data' : 'Start demo mode'}
             </Button>
           </div>
           {dError && <div className="mt-3"><Alert tone="danger" title={dError} /></div>}

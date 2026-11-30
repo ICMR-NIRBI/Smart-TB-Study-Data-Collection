@@ -35,7 +35,8 @@ type ServerEvent =
   | { type: 'hello'; userId: string; presence: { uid: string; editors: LiveEditor[] }[] }
   | { type: 'participant'; uid: string; module: number | null; kind: string; byId: string | null; by: string }
   | { type: 'account'; userId: string }
-  | { type: 'presence'; uid: string; editors: LiveEditor[] };
+  | { type: 'presence'; uid: string; editors: LiveEditor[] }
+  | { type: 'site' };
 
 const POLL_MS = 30_000;
 /** No word from the live connection for this long: treat it as blocked and fall back to checking. */
@@ -166,6 +167,7 @@ export function useLiveSync(args: {
         } else if (e.type === 'participant') void refreshOne(e);
         else if (e.type === 'presence') setEditors((cur) => ({ ...cur, [e.uid]: e.editors }));
         else if (e.type === 'account') void refreshSession();
+        else if (e.type === 'site') window.dispatchEvent(new Event('smarttb:site'));
       };
       source.onerror = () => {
         wasDown = true;

@@ -15,7 +15,8 @@ export type ParticipantChange = 'created' | 'changed' | 'locked' | 'reopened' | 
 export type LiveEvent =
   | { type: 'participant'; uid: string; module: number | null; kind: ParticipantChange; byId: string | null; by: string }
   | { type: 'account'; userId: string }
-  | { type: 'presence'; uid: string; editors: Editor[] };
+  | { type: 'presence'; uid: string; editors: Editor[] }
+  | { type: 'site' };
 
 export interface Editor {
   userId: string;
@@ -104,6 +105,11 @@ function editorsOf(uid: string): Editor[] {
 }
 
 /** Someone has a module open for entry (sent every ~20 s while it is), or has left it (`module` null). */
+/** Tells every open page that a site switch (demo mode) changed. */
+export function publishSite(): void {
+  emit({ type: 'site' });
+}
+
 export function setPresence(uid: string, user: { id: string; name: string; roleLabel: string }, module: number | null) {
   let map = hub.presence.get(uid);
   const before = JSON.stringify(editorsOf(uid));

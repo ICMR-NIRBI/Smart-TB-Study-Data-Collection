@@ -3,11 +3,14 @@ import { ApiError } from '../../../../server/errors';
 import { withTransaction } from '../../../../server/mongo/tx';
 import { setAnnouncement, setDemo, setMaintenance } from '../../../../server/siteSettings';
 import { assertSystemAdmin } from '../../../../server/system';
+import { setDemoState, wipeDemo } from '../../../../server/demo';
+import { realUploadDir } from '../../../../server/images';
+import { publishSite } from '../../../../server/live';
 
 /**
  * Maintenance mode: `{ kind: 'maintenance', on, message, reason }`.
  * Announcement banner: `{ kind: 'announcement', text, tone: 'info' | 'warn', hours }` (empty text clears it).
- * Demo mode (every module shown open): `{ kind: 'demo', on }`.
+ * Demo mode (every role can try every module in a sandbox that is wiped on each switch): `{ kind: 'demo', on }`.
  */
 export async function POST(req: Request) {
   return apiHandler(
@@ -21,7 +24,15 @@ export async function POST(req: Request) {
         return withTransaction({ userId: user.id, reason: 'Announcement banner' }, (tx) => setAnnouncement(tx, user, body));
       }
       if (body.kind === 'demo') {
-        return withTransaction({ userId: user.id, reason: body.on === true ? 'Demo mode on: all modules open' : 'Demo mode off' }, (tx) => setDemo(tx, user, body));
+        const site = await withTransaction(
+          { userId: user.id, reason: body.on === true ? 'Demo mode on: every role can try every module (demo sandbox)' : 'Demo mode off: demo data wiped' },
+          (tx) => setDemo(tx, user, body),
+        );
+        // Switch over at once, then empty the sandbox: each demo starts clean and ends leaving nothing behind.
+        setDemoState(site.demo.on);
+        await wipeDemo(realUploadDir());
+        publishSite();
+        return site;
       }
       throw new ApiError(400, 'Unknown setting');
     },

@@ -140,6 +140,21 @@ export const SPECS: CollectionSpec[] = [
   },
 ];
 
+/** The demo sandbox's collections (server/demo.ts): participant data, its audit entries and locks. The app may also
+ *  remove from them, so demo data can be wiped. */
+export const DEMO_SPECS: CollectionSpec[] = SPECS.filter((s) =>
+  ['participants', 'crf_modules', 'participant_contacts', 'crf_images', 'module_edit_reasons', AUDIT_COLLECTION, LOCKS_COLLECTION].includes(s.name),
+).map((s) => ({ ...s, privileges: ['find', 'insert', 'update', 'remove'] as Privilege[] }));
+
+/** Creates the demo sandbox's collections and indexes. Safe to run again. */
+export async function ensureDemoSchema(db: Db): Promise<void> {
+  const have = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name));
+  for (const spec of DEMO_SPECS) {
+    if (!have.has(spec.name)) await db.createCollection(spec.name);
+    if (spec.indexes?.length) await db.collection(spec.name).createIndexes(spec.indexes.map((i) => ({ key: i.key, ...i.options })));
+  }
+}
+
 export const ALL_COLLECTIONS: readonly string[] = SPECS.map((s) => s.name);
 
 export function specOf(name: string): CollectionSpec {

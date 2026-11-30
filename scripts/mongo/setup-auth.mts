@@ -16,7 +16,7 @@
  */
 import './loadenv';
 import { MongoClient } from 'mongodb';
-import { ALL_COLLECTIONS, SPECS, ensureSchema } from '../../src/server/mongo/schema';
+import { ALL_COLLECTIONS, DEMO_SPECS, SPECS, ensureDemoSchema, ensureSchema } from '../../src/server/mongo/schema';
 import { newPassword, readEnvFile, setEnvValue } from './envfile';
 
 const args = process.argv.slice(2);
@@ -52,7 +52,11 @@ async function upsertUser(admin: import('mongodb').Db, user: string, password: s
 /** The app's role lists its collections one by one, each with the actions the schema allows: privileges can only be
  *  added, never taken away, so a whole-database grant could not leave the audit trail append-only. */
 async function syncRole(admin: import('mongodb').Db) {
-  const privileges = SPECS.map((spec) => ({ resource: { db: dbName, collection: spec.name }, actions: spec.privileges }));
+  const privileges = [
+    ...SPECS.map((spec) => ({ resource: { db: dbName, collection: spec.name }, actions: spec.privileges })),
+    // The demo sandbox: participant data entered in demo mode, which the app wipes when demo mode ends.
+    ...DEMO_SPECS.map((spec) => ({ resource: { db: `${dbName}_demo`, collection: spec.name }, actions: spec.privileges })),
+  ];
   const roleSpec = { privileges, roles: [] as unknown[] };
   const roleExists = (await admin.command({ rolesInfo: APP_ROLE })).roles.length > 0;
   await admin.command(roleExists ? { updateRole: APP_ROLE, ...roleSpec } : { createRole: APP_ROLE, ...roleSpec });
@@ -71,6 +75,7 @@ async function syncOnly() {
   try {
     await syncRole(client.db('admin'));
     await ensureSchema(client.db(dbName));
+    await ensureDemoSchema(client.db(`${dbName}_demo`));
     console.log(`App login rights and collections are up to date for "${dbName}" (${ALL_COLLECTIONS.length} collections).`);
   } finally {
     await client.close();
@@ -91,6 +96,7 @@ async function setup() {
 
     // Collections, indexes and lock documents, so the app login never has to create anything.
     await ensureSchema(client.db(dbName));
+    await ensureDemoSchema(client.db(`${dbName}_demo`));
 
     const base = (user: string, password: string) =>
       `mongodb://${user}:${password}@127.0.0.1:${port}/${dbName}?replicaSet=rs0&authSource=admin`;

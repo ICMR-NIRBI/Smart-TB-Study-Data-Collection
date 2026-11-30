@@ -2,6 +2,7 @@ import { publishCommitted, type PendingEvent } from '../live';
 import { ObjectId, type ClientSession, type Db, type Document, type Filter, type FindOptions, type UpdateFilter } from 'mongodb';
 import { auditKey, diffForAudit, type AuditChange } from './audit';
 import { getClient, getDb } from './client';
+import { SANDBOX_COLLECTIONS, demoActive, getDemoDb } from '../demo';
 import { AUDIT_COLLECTION, LOCKS_COLLECTION, specOf } from './schema';
 
 type Doc = Document;
@@ -27,7 +28,19 @@ export class Tx {
     readonly db: Db,
     public actor: string | null,
     public reason: string | null,
+    /** Demo mode: participant data goes to the demo sandbox (server/demo.ts). Fixed for the whole transaction. */
+    readonly demoDb: Db | null = null,
   ) {}
+
+  /** The collection to use: participant data comes from the sandbox in demo mode, everything else is always real. */
+  private col(name: string) {
+    return (this.demoDb && SANDBOX_COLLECTIONS.has(name) ? this.demoDb : this.db).collection(name);
+  }
+
+  /** True while this transaction works in the demo sandbox. */
+  get demo(): boolean {
+    return this.demoDb !== null;
+  }
 
   // --- who and why (the old app.user_id and app.reason settings)
   setActor(userId: string | null) {
@@ -43,13 +56,13 @@ export class Tx {
 
   // --- reading (inside the transaction's snapshot)
   findOne<T extends Doc = Doc>(name: string, filter: Filter<Doc> = {}, options: FindOptions = {}): Promise<T | null> {
-    return this.db.collection(name).findOne(filter, { ...options, session: this.session }) as Promise<T | null>;
+    return this.col(name).findOne(filter, { ...options, session: this.session }) as Promise<T | null>;
   }
   find<T extends Doc = Doc>(name: string, filter: Filter<Doc> = {}, options: FindOptions = {}): Promise<T[]> {
-    return this.db.collection(name).find(filter, { ...options, session: this.session }).toArray() as unknown as Promise<T[]>;
+    return this.col(name).find(filter, { ...options, session: this.session }).toArray() as unknown as Promise<T[]>;
   }
   count(name: string, filter: Filter<Doc> = {}): Promise<number> {
-    return this.db.collection(name).countDocuments(filter, { session: this.session });
+    return this.col(name).countDocuments(filter, { session: this.session });
   }
 
   /**
@@ -57,12 +70,13 @@ export class Tx {
    * rule spans several documents, such as "at least one administrator must remain", where reading is not enough.
    */
   async lock(name: string): Promise<void> {
-    await this.db.collection(LOCKS_COLLECTION).updateOne({ _id: name as never }, { $inc: { n: 1 } }, { session: this.session, upsert: true });
+    const db = this.demoDb && name.startsWith('participant:') ? this.demoDb : this.db;
+    await db.collection(LOCKS_COLLECTION).updateOne({ _id: name as never }, { $inc: { n: 1 } }, { session: this.session, upsert: true });
   }
 
   // --- writing
   async insertOne(name: string, doc: Doc): Promise<void> {
-    await this.db.collection(name).insertOne(doc, { session: this.session });
+    await this.col(name).insertOne(doc, { session: this.session });
     await this.auditChange(name, null, doc);
   }
 
@@ -71,7 +85,7 @@ export class Tx {
    * document is created from the filter and update when none matches.
    */
   async updateOne(name: string, filter: Filter<Doc>, update: UpdateFilter<Doc>, opts: { upsert?: boolean } = {}): Promise<Doc | null> {
-    const col = this.db.collection(name);
+    const col = this.col(name);
     const upsert = opts.upsert === true;
     if (!specOf(name).audit) return col.findOneAndUpdate(filter, update, { session: this.session, returnDocument: 'after', upsert });
     const before = await col.findOne(filter, { session: this.session });
@@ -88,7 +102,7 @@ export class Tx {
 
   /** Changes every matching document, each with its own audit entry. Returns how many matched. */
   async updateMany(name: string, filter: Filter<Doc>, update: UpdateFilter<Doc>): Promise<number> {
-    const col = this.db.collection(name);
+    const col = this.col(name);
     if (!specOf(name).audit) return (await col.updateMany(filter, update, { session: this.session })).matchedCount;
     const docs = await this.find(name, filter);
     for (const d of docs) await this.updateOne(name, { _id: d._id }, update);
@@ -97,16 +111,16 @@ export class Tx {
 
   /** Removes the first matching document; returns it, or null if nothing matched. */
   async deleteOne(name: string, filter: Filter<Doc>): Promise<Doc | null> {
-    const before = await this.db.collection(name).findOne(filter, { session: this.session });
+    const before = await this.col(name).findOne(filter, { session: this.session });
     if (!before) return null;
-    await this.db.collection(name).deleteOne({ _id: before._id }, { session: this.session });
+    await this.col(name).deleteOne({ _id: before._id }, { session: this.session });
     await this.auditChange(name, before, null);
     return before;
   }
 
   async deleteMany(name: string, filter: Filter<Doc>): Promise<number> {
     const spec = specOf(name);
-    if (!spec.audit) return (await this.db.collection(name).deleteMany(filter, { session: this.session })).deletedCount;
+    if (!spec.audit) return (await this.col(name).deleteMany(filter, { session: this.session })).deletedCount;
     const docs = await this.find(name, filter);
     for (const d of docs) await this.deleteOne(name, { _id: d._id });
     return docs.length;
@@ -124,7 +138,7 @@ export class Tx {
 
   /** Writes an audit entry of its own: sign-ins, setup links and other events that are not a plain field change. */
   async record(table: string, rowKey: string, action: string, changes: AuditChange[] = [], override: { actor?: string | null; reason?: string | null } = {}): Promise<void> {
-    await this.db.collection(AUDIT_COLLECTION).insertOne(
+    await (this.demoDb && SANDBOX_COLLECTIONS.has(table) ? this.demoDb : this.db).collection(AUDIT_COLLECTION).insertOne(
       {
         _id: new ObjectId(),
         at: new Date(),
@@ -149,9 +163,10 @@ export async function withTransaction<T>(ctx: TxContext, fn: (tx: Tx) => Promise
   const session = getClient().startSession();
   let last: Tx | null = null;
   let result: T;
+  const demoDb = (await demoActive()) ? getDemoDb() : null;
   try {
     // A retried attempt gets a fresh Tx, so only the committed attempt's events are published.
-    result = (await session.withTransaction(() => fn((last = new Tx(session, getDb(), ctx.userId ?? null, ctx.reason ?? null))), {
+    result = (await session.withTransaction(() => fn((last = new Tx(session, getDb(), ctx.userId ?? null, ctx.reason ?? null, demoDb))), {
       readConcern: { level: 'snapshot' },
       writeConcern: { w: 'majority' },
     })) as T;
@@ -167,8 +182,10 @@ export async function withTransaction<T>(ctx: TxContext, fn: (tx: Tx) => Promise
 export type Reads = Pick<Tx, 'findOne' | 'find' | 'count'>;
 
 /** Read-only access outside a transaction: nothing here can change data. */
+const readCol = async (name: string) => ((await demoActive()) && SANDBOX_COLLECTIONS.has(name) ? getDemoDb() : getDb()).collection(name);
+
 export const reader: Reads = {
-  findOne: <T extends Doc = Doc>(name: string, filter: Filter<Doc> = {}, options: FindOptions = {}) => getDb().collection(name).findOne(filter, options) as Promise<T | null>,
-  find: <T extends Doc = Doc>(name: string, filter: Filter<Doc> = {}, options: FindOptions = {}) => getDb().collection(name).find(filter, options).toArray() as unknown as Promise<T[]>,
-  count: (name: string, filter: Filter<Doc> = {}) => getDb().collection(name).countDocuments(filter),
+  findOne: async <T extends Doc = Doc>(name: string, filter: Filter<Doc> = {}, options: FindOptions = {}) => (await readCol(name)).findOne(filter, options) as Promise<T | null>,
+  find: async <T extends Doc = Doc>(name: string, filter: Filter<Doc> = {}, options: FindOptions = {}) => (await readCol(name)).find(filter, options).toArray() as unknown as Promise<T[]>,
+  count: async (name: string, filter: Filter<Doc> = {}) => (await readCol(name)).countDocuments(filter),
 };

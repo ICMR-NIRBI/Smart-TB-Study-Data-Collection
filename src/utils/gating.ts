@@ -1,5 +1,6 @@
 import { MODULES, type ModuleDef } from '../data/modules';
 import { PREVIEW_MODE } from '../data/previewMode';
+import { isDemoOpen } from '../data/demoFlag';
 import { VISIT_WINDOWS } from '../data/visitWindows';
 import { evaluateEligibility } from './clinical';
 import { addDays, todayISO } from './dates';
@@ -39,8 +40,8 @@ export function isPreviewOnly(p: Participant, id: ModuleId): boolean {
   return strictAccess(p, id) === 'locked';
 }
 
-/** `preview`: show locked modules as open (preview builds, or demo mode on the page). The server always uses the build flag. */
-export function getAccess(p: Participant, id: ModuleId, preview: boolean = PREVIEW_MODE): ModuleAccess {
+/** `preview`: show locked modules as open (preview builds, or demo mode on the page). The server uses the build flag or demo mode. */
+export function getAccess(p: Participant, id: ModuleId, preview: boolean = PREVIEW_MODE || isDemoOpen()): ModuleAccess {
   const access = strictAccess(p, id);
   return preview && access === 'locked' ? 'open' : access;
 }

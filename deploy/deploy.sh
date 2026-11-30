@@ -26,6 +26,7 @@ sudo -u smarttb -H git -C "$APP" reset --hard "$REF"
 
 # Where Module 5 photos are kept (the service may write only here and in the build folder).
 install -d -o smarttb -g smarttb -m 750 /opt/smarttb/uploads
+install -d -o smarttb -g smarttb -m 750 /opt/smarttb/uploads-demo
 
 # Server helpers, from this copy of the deploy folder: the service file, the hourly backup, the backup-pull account's
 # command, and the System control helper (backup now, restart). Installing them every time keeps the server in step.

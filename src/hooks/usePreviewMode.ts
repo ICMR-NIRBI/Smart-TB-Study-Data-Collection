@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { PREVIEW_MODE } from '../data/previewMode';
+import { setDemoOpen } from '../data/demoFlag';
 
 /*
- * Demo mode, switched on from System control: every module is shown open for everyone and Previous / Next steps
- * through all ten, so the whole form can be shown in a demonstration. It only changes what is shown: what can be
- * filled in, saved and locked stays exactly as normal (the server is not told about it). The site banner fetches the
- * switch every minute and calls setDemoMode.
+ * Demo mode, switched on from System control: every module is open to every role, Previous / Next steps through all
+ * ten, and everything entered goes to a separate demo sandbox that is wiped when demo mode is turned off (see
+ * server/demo.ts). The site banner fetches the switch and calls setDemoMode; the page reloads when it changes.
  */
 let demoOn = false;
 const listeners = new Set<() => void>();
@@ -13,6 +13,7 @@ const listeners = new Set<() => void>();
 export function setDemoMode(on: boolean) {
   if (demoOn === on) return;
   demoOn = on;
+  setDemoOpen(on);
   listeners.forEach((fn) => fn());
 }
 

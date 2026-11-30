@@ -181,18 +181,47 @@ try {
   check('you cannot change your own role', r.status === 409, `${r.status}`);
   check('the change is in the audit trail', (await db.audit('app_users', targetId)).some((a) => a.reason === 'Role changed from System control'));
 
-  // --- demo mode: every module shown open; saving rules do not change
+  // --- demo mode: every role can try every module, in a sandbox wiped when it ends
+  const phlebEmail = `tools-phleb-${stamp}@smarttb.study`;
+  await db.createUser({ email: phlebEmail, role: 'phlebotomist', password: PW });
+  const { c: phleb } = await login(phlebEmail);
+  const realBefore = (await pi('/api/participants')).json;
+  const realCount = (realBefore.participants ?? realBefore).length;
+  r = await phleb('/api/participants', { method: 'POST' });
+  check('outside demo mode a phlebotomist cannot enrol', r.status === 403, `${r.status}`);
+
   r = await sys('/api/system/site', { method: 'POST', body: { kind: 'demo', on: true } });
   check('demo mode turns on with one click', r.status === 200 && r.json.demo?.on === true && !!r.json.demo.since, `${r.status} ${JSON.stringify(r.json)}`);
   check('every signed-in account is told', (await pi('/api/site')).json.demo === true);
   check('but not signed-out visitors', (await client()('/api/site')).json.demo === false);
-  await new Promise((res) => setTimeout(res, 5500));
-  r = await pi(`/api/participants/${uid}/modules/3`, { method: 'PATCH', body: { patch: {} } });
-  check('modules out of turn still cannot be saved in demo mode', r.status === 409, `${r.status} ${JSON.stringify(r.json)}`);
+  r = await pi('/api/participants');
+  check('real participants are hidden in demo mode', r.status === 200 && (r.json.participants ?? r.json).length === 0, `${r.status} ${JSON.stringify(r.json).slice(0, 120)}`);
+  r = await pi(`/api/participants/${uid}`);
+  check('and cannot be opened', r.status === 404, `${r.status}`);
+  r = await phleb('/api/participants', { method: 'POST' });
+  const demoUid = r.json.participant?.uid;
+  check('in demo mode a phlebotomist can enrol', r.status === 200 && !!demoUid, `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+  r = await phleb(`/api/participants/${demoUid}/modules/1`, { method: 'PATCH', body: { patch: { address: 'Demo ward' } } });
+  check('and fill in Module 1, which is not its role', r.status === 200, `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+  r = await phleb(`/api/participants/${demoUid}/modules/6`, { method: 'PATCH', body: { patch: { scientistName: 'Demo' } } });
+  check('and a later module ahead of its turn', r.status === 200, `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+  check('nothing from the demo is in the real database', (await db.raw('participants').findOne({ _id: demoUid })) === null);
+  check('nor in the real audit trail', (await db.audit('participants', demoUid)).length === 0);
+
   r = await pi('/api/system/site', { method: 'POST', body: { kind: 'demo', on: false } });
   check('only the system administrator can switch it', r.status === 403, `${r.status}`);
   r = await sys('/api/system/site', { method: 'POST', body: { kind: 'demo', on: false } });
   check('demo mode turns off', r.status === 200 && r.json.demo?.on === false && (await pi('/api/site')).json.demo === false, `${r.status}`);
+  r = await pi('/api/participants');
+  check('the real participants are back, unchanged in number', r.status === 200 && (r.json.participants ?? r.json).length === realCount, `${(r.json.participants ?? r.json).length} vs ${realCount}`);
+  r = await pi(`/api/participants/${demoUid}`);
+  check('and the demo participant is gone', r.status === 404, `${r.status}`);
+  await sys('/api/system/site', { method: 'POST', body: { kind: 'demo', on: true } });
+  r = await pi('/api/participants');
+  check('a new demo starts empty: the old demo data was wiped', r.status === 200 && (r.json.participants ?? r.json).length === 0, `${JSON.stringify(r.json).slice(0, 120)}`);
+  await sys('/api/system/site', { method: 'POST', body: { kind: 'demo', on: false } });
+  r = await phleb('/api/participants', { method: 'POST' });
+  check('and role limits are back', r.status === 403, `${r.status}`);
 
   // --- audit search
   r = await sys(`/api/system/audit?account=${encodeURIComponent(targetEmail)}`);

@@ -20,13 +20,17 @@ export function SiteBanner() {
 
   useEffect(() => {
     let alive = true;
+    let lastDemo: boolean | null = null;
     const load = async () => {
       try {
         const res = await fetch('/api/site', { cache: 'no-store', credentials: 'same-origin' });
         if (res.ok && alive) {
           const next = (await res.json()) as SiteState;
           setSite(next);
-          setDemoMode(next.demo === true);
+          // Demo mode switches between the real data and the demo sandbox: start afresh when it changes.
+          if (lastDemo !== null && lastDemo !== (next.demo === true)) window.location.reload();
+          lastDemo = next.demo === true;
+          setDemoMode(lastDemo);
         }
       } catch {
         /* keep the last answer */
@@ -34,8 +38,11 @@ export function SiteBanner() {
     };
     void load();
     const timer = window.setInterval(() => void load(), 60_000);
+    const onSiteEvent = () => void load();
+    window.addEventListener('smarttb:site', onSiteEvent);
     return () => {
       alive = false;
+      window.removeEventListener('smarttb:site', onSiteEvent);
       window.clearInterval(timer);
     };
   }, []);
@@ -52,10 +59,10 @@ export function SiteBanner() {
         </div>
       )}
       {site.demo && (
-        <div role="status" className="flex items-start gap-2.5 bg-brand-50 px-4 py-2 text-sm text-brand-800">
+        <div role="status" className="flex items-start gap-2.5 bg-orange-500 px-4 py-2 text-sm text-white">
           <EyeIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1">
-            <span className="font-semibold">Demo mode:</span> every module can be opened and stepped through. Saving and locking work as usual.
+            <span className="font-semibold">DEMO, practice only.</span> Every role can fill in every module. Nothing here goes into the study data, and it is all wiped when demo mode ends. Do not enter real patient details.
           </p>
         </div>
       )}

@@ -1,4 +1,5 @@
 import type { ModuleId } from '../types/crf';
+import { isDemoOpen } from './demoFlag';
 
 /**
  * Who may enter which module. Proposed split, pending PI confirmation; the server enforces exactly these rules.
@@ -53,24 +54,29 @@ export function roleModules(role: RoleKey): ModuleId[] {
 }
 
 export function canEnterModule(a: Actor, id: ModuleId): boolean {
+  if (isDemoOpen()) return true; // demo mode: every role may try everything (in the sandbox)
   return (a.entryModules ?? roleModules(a.role)).includes(id) || a.delegations.includes(id);
 }
 
 export function canCompleteModule(a: Actor, id: ModuleId): boolean {
+  if (isDemoOpen()) return true; // demo mode: every role may try everything (in the sandbox)
   if (PI_SIGN_OFF.includes(id)) return a.role === 'pi' || a.delegations.includes(id);
   return canEnterModule(a, id);
 }
 
 /** Reopening a locked module (with a reason): whoever can enter it, and the PI or data manager for any module. */
 export function canReopenModule(a: Actor, id: ModuleId): boolean {
+  if (isDemoOpen()) return true; // demo mode: every role may try everything (in the sandbox)
   return a.role === 'pi' || a.role === 'data_manager' || canEnterModule(a, id);
 }
 
 export function canEnroll(a: Actor): boolean {
+  if (isDemoOpen()) return true; // demo mode: every role may try everything (in the sandbox)
   return canEnterModule(a, 1);
 }
 
 export function canDiscontinue(a: Actor): boolean {
+  if (isDemoOpen()) return true; // demo mode: every role may try everything (in the sandbox)
   return a.role === 'pi' || a.role === 'research_officer';
 }
 
@@ -90,6 +96,7 @@ export const ROLE_KEYS = Object.keys(ROLE_LABELS) as BuiltInRole[];
  * so they can type and check what they entered.
  */
 export function canSeeContacts(a: Actor, module1: { completed: boolean; editing: boolean }): boolean {
+  if (isDemoOpen()) return true; // demo mode: every role may try everything (in the sandbox)
   if (a.role === 'pi' || a.isAdmin) return true;
   return canEnterModule(a, 1) && (!module1.completed || module1.editing);
 }

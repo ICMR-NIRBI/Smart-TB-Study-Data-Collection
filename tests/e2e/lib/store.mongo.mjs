@@ -81,6 +81,7 @@ export async function openStore() {
       ),
     /** Every photo record of a participant, replaced ones included, oldest first. */
     photos: (uid) => col('crf_images').find({ participant_uid: uid }).sort({ uploaded_at: 1 }).toArray(),
+    raw: (name) => col(name),
     close: () => client.close(),
   };
 }
