@@ -7,6 +7,7 @@ import {
   patchModule,
   reopenModule,
   saveDraft,
+  setCompletedAt,
 } from '../../../../../../server/participants';
 
 type Ctx = { params: Promise<{ uid: string; id: string }> };
@@ -29,7 +30,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   );
 }
 
-/** Module actions: `{ action: 'draft' | 'complete' | 'reopen', reason? }` */
+/** Module actions: `{ action: 'draft' | 'complete' | 'reopen' | 'completedAt', reason?, completedAt? }` */
 export async function POST(req: Request, { params }: Ctx) {
   const { uid, id: rawId } = await params;
   return apiHandler(
@@ -47,6 +48,7 @@ export async function POST(req: Request, { params }: Ctx) {
           return completeModule(c, user, uid, id);
         }
         if (action === 'reopen') return reopenModule(c, user, uid, id, reasonText);
+        if (action === 'completedAt') return setCompletedAt(c, user, uid, id, body.completedAt, reasonText);
         throw new ApiError(400, 'Unknown action');
       });
       return { participant };

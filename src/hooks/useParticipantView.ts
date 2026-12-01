@@ -18,7 +18,7 @@ function isModuleId(n: number): n is ModuleId {
 
 export function useParticipantView(uid: string) {
   const store = useCrfStore();
-  const { actor, updateModuleData, completeModule, saveDraft: storeSaveDraft, requestEdit, discontinue } = store;
+  const { actor, updateModuleData, completeModule, saveDraft: storeSaveDraft, requestEdit, changeCompletedAt, discontinue } = store;
   const participant = store.participants.find((p) => p.uid === uid);
   const router = useRouter();
   const params = useSearchParams();
@@ -111,6 +111,15 @@ export function useParticipantView(uid: string) {
     else toast.error(result.error);
   };
 
+  const changeDate = async (completedAt: string, reason: string) => {
+    const result = await changeCompletedAt(uid, selected, completedAt, reason);
+    if (result.ok) toast.success('Completed date changed — reason logged');
+    else toast.error(result.error);
+    return result.ok;
+  };
+  // The completed date can be corrected by whoever may reopen the module, while the record is open (Module 10 always).
+  const canChangeDate = !!meta?.completed && canReopen && (!recordLocked || selected === 10);
+
   const confirmDiscontinue = async (reason: M10Reason) => {
     if (busy) return;
     setBusy(true);
@@ -165,6 +174,8 @@ export function useParticipantView(uid: string) {
     confirmComplete,
     saveDraft,
     confirmEdit,
+    changeDate,
+    canChangeDate,
     confirmDiscontinue,
     onUpdate,
     willBeIneligible,

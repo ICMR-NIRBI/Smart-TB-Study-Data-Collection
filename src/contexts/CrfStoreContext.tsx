@@ -27,6 +27,8 @@ interface CrfStore {
   saveDraft: (uid: string, id: ModuleId) => Promise<ActionResult>;
   completeModule: (uid: string, id: ModuleId) => Promise<ActionResult>;
   requestEdit: (uid: string, id: ModuleId, reason: string) => Promise<ActionResult>;
+  /** Correct when a locked module was completed (ISO timestamp), with a reason. */
+  changeCompletedAt: (uid: string, id: ModuleId, completedAt: string, reason: string) => Promise<ActionResult>;
   discontinue: (uid: string, reason: M10Reason) => Promise<ActionResult>;
   /** Live channel: whether other people's changes arrive instantly ('live') or by checking every 30 s ('polling'). */
   liveStatus: LiveStatus;
@@ -221,6 +223,10 @@ export function CrfStoreProvider({ children }: { children: React.ReactNode }) {
     (uid: string, id: ModuleId, reason: string) => postAction(uid, id, { action: 'reopen', reason }),
     [postAction],
   );
+  const changeCompletedAt = useCallback(
+    (uid: string, id: ModuleId, completedAt: string, reason: string) => postAction(uid, id, { action: 'completedAt', completedAt, reason }),
+    [postAction],
+  );
   const discontinue = useCallback(
     (uid: string, reason: M10Reason) => postAction(uid, null, { action: 'discontinue', reason }),
     [postAction],
@@ -253,12 +259,13 @@ export function CrfStoreProvider({ children }: { children: React.ReactNode }) {
       saveDraft,
       completeModule,
       requestEdit,
+      changeCompletedAt,
       discontinue,
       liveStatus: live.status,
       changes: live.changes,
       editors: live.editors,
     }),
-    [participants, loading, loadError, saving, session, reload, enroll, updateModuleData, saveDraft, completeModule, requestEdit, discontinue, live],
+    [participants, loading, loadError, saving, session, reload, enroll, updateModuleData, saveDraft, completeModule, requestEdit, changeCompletedAt, discontinue, live],
   );
 
   return <CrfStoreContext.Provider value={value}>{children}</CrfStoreContext.Provider>;

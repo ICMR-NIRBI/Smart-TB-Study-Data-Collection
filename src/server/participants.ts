@@ -388,6 +388,41 @@ export async function reopenModule(tx: Tx, user: ActingUser, uid: string, id: Mo
   return loadOne(tx, user, uid);
 }
 
+/** The study's calendar day (India) of a moment, as YYYY-MM-DD. */
+const studyDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/**
+ * Corrects the date a locked module was completed (for example when it was entered on the system later than it was
+ * done on paper). Needs a reason, like reopening; the change and the reason go into the audit trail and the module's
+ * edit history. Not in the future, not before screening.
+ */
+export async function setCompletedAt(tx: Tx, user: ActingUser, uid: string, id: ModuleId, whenRaw: unknown, reasonRaw: unknown): Promise<Participant> {
+  const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : '';
+  if (reason.length < MIN_EDIT_REASON_LENGTH) throw new ApiError(400, `Give a reason of at least ${MIN_EDIT_REASON_LENGTH} characters to change the completed date`);
+  const when = typeof whenRaw === 'string' ? new Date(whenRaw) : new Date(NaN);
+  if (Number.isNaN(when.getTime())) throw new ApiError(400, 'Choose a valid date');
+  const p = await loadForUpdate(tx, uid);
+  const meta = p.meta[id];
+  if (!meta.completed) throw new ApiError(409, `Module ${id} is not completed yet`);
+  if (isRecordLocked(p) && id !== 10) throw new ApiError(409, 'The record is closed');
+  if (!canReopenModule(user, id)) throw new ApiError(403, `Your role cannot change Module ${id}`);
+  const day = studyDay(when);
+  if (day > studyDay(new Date())) throw new ApiError(422, 'The completed date cannot be in the future');
+  const screening = p.data.m1.screeningDate;
+  if (screening && day < screening) throw new ApiError(422, 'The completed date cannot be before the screening date');
+  const before = meta.completedAt ? studyDay(new Date(meta.completedAt)) : '';
+  if (before === day) return loadOne(tx, user, uid);
+
+  const fmt = (d: string) => (d ? d.split('-').reverse().join('/') : 'none');
+  const note = `Completed date changed from ${fmt(before)} to ${fmt(day)}: ${reason}`;
+  tx.setReason(note);
+  await tx.insertOne('module_edit_reasons', { participant_uid: uid, module_id: id, at: new Date(), user_id: user.id, by_name: user.name, role: user.roleLabel, reason: note });
+  await tx.updateOne('crf_modules', { _id: moduleId(uid, id) }, { $set: { completed_at: when, updated_by: user.id } });
+  tx.notify({ type: 'participant', uid, module: id, kind: 'changed' });
+  await touch(tx, uid);
+  return loadOne(tx, user, uid);
+}
+
 const M10_REASONS: M10Reason[] = ['withdrawal', 'toxicity', 'resistance', 'ltfu', 'death', 'screen_failure'];
 
 export async function discontinue(tx: Tx, user: ActingUser, uid: string, reasonRaw: unknown): Promise<Participant> {

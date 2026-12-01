@@ -181,6 +181,26 @@ r = await act(pi, p1.uid, 2, { action: 'complete' });
 check('the PI signs it off', r.status === 200 && r.json.participant.meta[2].completed && r.json.participant.meta[2].completedBy === pi.name, `${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
 check('an eligible participant moves on to Module 3', r.json.participant.data.m10.status !== 'discontinued');
 
+// --- the completed date of a locked module can be corrected, with a reason
+const origAt = r.json.participant.meta[2].completedAt;
+const dayAt = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const atDay = (offset) => new Date(Date.now() + offset * 864e5).toISOString();
+r = await act(pi, p1.uid, 2, { action: 'completedAt', completedAt: atDay(0), reason: 'short' });
+check('changing the completed date needs a reason', r.status === 400, `${r.status} ${JSON.stringify(r.json)}`);
+r = await act(pi, p1.uid, 2, { action: 'completedAt', completedAt: atDay(2), reason: 'Entered on paper first' });
+check('the completed date cannot be in the future', r.status === 422 && /future/.test(r.json.error), `${r.status} ${JSON.stringify(r.json)}`);
+r = await act(pi, p1.uid, 2, { action: 'completedAt', completedAt: '2000-01-01T06:00:00Z', reason: 'Entered on paper first' });
+check('nor before screening', r.status === 422 && /screening/.test(r.json.error), `${r.status} ${JSON.stringify(r.json)}`);
+r = await act(ro, p1.uid, 3, { action: 'completedAt', completedAt: atDay(0), reason: 'Entered on paper first' });
+check('a module that is not completed has no completed date to change', r.status === 409, `${r.status}`);
+// Screened three days ago (on paper), Module 2 really completed yesterday:
+await db.raw('crf_modules').updateOne({ _id: `${p1.uid}:1` }, { $set: { 'data.screeningDate': dayAt(atDay(-3)) } });
+r = await act(pi, p1.uid, 2, { action: 'completedAt', completedAt: atDay(-1), reason: 'Signed on paper the day before' });
+check('the PI corrects the completed date', r.status === 200 && dayAt(r.json.participant.meta[2].completedAt) === dayAt(atDay(-1)) && r.json.participant.meta[2].completed, `${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
+check('the change and reason show in the module history', r.json.participant.meta[2].edits.some((e) => /Completed date changed from .* to .*: Signed on paper the day before/.test(e.reason)));
+check('and in the audit trail', (await db.audit('crf_modules', `${p1.uid}:2`)).some((x) => /Completed date changed/.test(x.reason ?? '') && /completed_at/.test(x.changes)));
+check('who completed it is unchanged', r.json.participant.meta[2].completedBy === pi.name && origAt !== r.json.participant.meta[2].completedAt);
+
 // --- a screen failure closes the participant out
 const sf = await enrol(ro);
 await patch(ro, sf.uid, 1, m1());

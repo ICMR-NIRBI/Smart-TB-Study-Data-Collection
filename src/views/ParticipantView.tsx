@@ -81,7 +81,7 @@ export function ParticipantView({ uid }: { uid: string }) {
               onOpenModule={view.selectModule}
               onDiscontinue={view.confirmDiscontinue}
             />
-            <ModuleFooterMeta meta={view.meta} />
+            <ModuleFooterMeta meta={view.meta} canChangeDate={view.canChangeDate} minDate={participant.data.m1.screeningDate} onChangeDate={view.changeDate} />
           </div>
           <ModuleActionBar
             moduleId={view.selected}
