@@ -14,7 +14,18 @@ export interface AuditRow {
   record: string;
   changes: string;
   reason: string;
+  /** Set when a module's completed date was corrected: the old and new date (ISO), shown on their own. */
+  dateChange?: { from: string; to: string };
 }
+
+const DATE_NOTE = /^Completed date changed from \S+ to \S+: /;
+const iso = (v: unknown) => {
+  const d = v instanceof Date ? v : typeof v === 'string' ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : '';
+};
+/** A timestamp as DD/MM/YYYY HH:mm, India time (for the CSV file). */
+const istText = (s: string) =>
+  s ? new Date(s).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : '';
 
 const TABLES: Record<string, string> = {
   app_users: 'Staff account',
@@ -101,6 +112,19 @@ export async function searchAudit(input: Record<string, unknown>, max = 500): Pr
     if (d.table_name === 'crf_modules' && mod) record = `${studyId(base)} · Module ${mod}`;
     else if (['participants', 'participant_contacts'].includes(d.table_name)) record = studyId(base);
     else if (['app_users', 'sessions'].includes(d.table_name)) record = userName(d.row_key);
+    const changes = d.changes ?? [];
+    const dateFix = d.table_name === 'crf_modules' && DATE_NOTE.test(d.reason ?? '') ? changes.find((c) => c.field === 'completed_at') : undefined;
+    if (dateFix) {
+      return {
+        at: d.at.toISOString(),
+        who: userName(d.user_id),
+        what: 'Completed date changed',
+        record,
+        changes: changes.filter((c) => c.field !== 'completed_at' && c.field !== 'updated_by').map((c) => `${c.field}: ${short(c.old)} → ${short(c.new)}`).join('; '),
+        reason: (d.reason ?? '').replace(DATE_NOTE, ''),
+        dateChange: { from: iso(dateFix.old), to: iso(dateFix.new) },
+      };
+    }
     return {
       at: d.at.toISOString(),
       who: userName(d.user_id),
@@ -119,6 +143,6 @@ export function auditCsv(rows: AuditRow[]): string {
     const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const head = ['Time (UTC)', 'Who', 'What', 'Record', 'Changes', 'Reason'];
-  return [head, ...rows.map((r) => [r.at, r.who, r.what, r.record, r.changes, r.reason])].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  const head = ['Time (UTC)', 'Who', 'What', 'Record', 'Changes', 'Reason', 'Completed date before (IST)', 'Completed date after (IST)'];
+  return [head, ...rows.map((r) => [r.at, r.who, r.what, r.record, r.changes, r.reason, istText(r.dateChange?.from ?? ''), istText(r.dateChange?.to ?? '')])].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DownloadIcon, SearchIcon } from 'lucide-react';
+import { ArrowRightIcon, CalendarClockIcon, DownloadIcon, SearchIcon } from 'lucide-react';
 import { SectionCard } from '../../components/ui/SectionCard';
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Alert';
@@ -14,6 +14,7 @@ interface AuditRow {
   record: string;
   changes: string;
   reason: string;
+  dateChange?: { from: string; to: string };
 }
 
 const fieldCls =
@@ -108,6 +109,25 @@ export function AuditPanel({ accounts }: { accounts: { email: string; name: stri
                       <span className="text-xs tabular-nums text-ink-muted">{formatTimestamp(r.at)}</span>
                     </p>
                     <p className="text-ink-soft">{r.who}</p>
+                    {r.dateChange && (
+                      <div className="mt-1.5 rounded-lg border border-line bg-canvas px-3 py-2">
+                        <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                          <CalendarClockIcon className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                          Completed date
+                        </p>
+                        <dl className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                          <div>
+                            <dt className="text-xs text-ink-muted">Before</dt>
+                            <dd className="tabular-nums text-ink-soft line-through decoration-ink-muted/50">{r.dateChange.from ? formatTimestamp(r.dateChange.from) : '—'}</dd>
+                          </div>
+                          <ArrowRightIcon className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                          <div>
+                            <dt className="text-xs text-ink-muted">After</dt>
+                            <dd className="font-medium tabular-nums text-ink">{r.dateChange.to ? formatTimestamp(r.dateChange.to) : '—'}</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    )}
                     {r.changes && <p className="break-words text-xs text-ink-muted">{r.changes}</p>}
                     {r.reason && <p className="break-words text-xs text-ink-muted">Reason: {r.reason}</p>}
                   </li>

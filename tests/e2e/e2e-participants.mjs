@@ -200,6 +200,19 @@ check('the PI corrects the completed date', r.status === 200 && dayAt(r.json.par
 check('the form does not show that the date was changed', !r.json.participant.meta[2].edits.some((e) => /Completed date changed/.test(e.reason)));
 check('and in the audit trail', (await db.audit('crf_modules', `${p1.uid}:2`)).some((x) => /Completed date changed/.test(x.reason ?? '') && /completed_at/.test(x.changes)));
 check('who completed it is unchanged', r.json.participant.meta[2].completedBy === pi.name && origAt !== r.json.participant.meta[2].completedAt);
+{
+  // The system audit search shows the correction as its own entry: old and new date apart from the reason.
+  const SYS = 'sysadmin-e2e@smarttb.study';
+  const old = await db.user(SYS);
+  if (old) await db.deleteUser(old.id);
+  await db.createUser({ email: SYS, name: 'System Admin Test', role: 'data_manager', isAdmin: true, password: PW });
+  const sys = client();
+  await sys('/api/auth/login', { method: 'POST', body: { email: SYS, password: PW } });
+  const ar = await sys(`/api/system/audit?participant=${encodeURIComponent(p1.uid)}`);
+  const row = ar.json.rows?.find((x) => x.what === 'Completed date changed');
+  check('the audit trail shows the date change as its own entry', ar.status === 200 && !!row && dayAt(row.dateChange.from) === dayAt(origAt) && dayAt(row.dateChange.to) === dayAt(atDay(-1)), `${ar.status} ${JSON.stringify(row ?? ar.json).slice(0, 300)}`);
+  check('with the reason on its own and no clutter', row?.reason === 'Signed on paper the day before' && row?.changes === '', JSON.stringify(row));
+}
 
 // --- a screen failure closes the participant out
 const sf = await enrol(ro);
