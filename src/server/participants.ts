@@ -75,6 +75,8 @@ export async function loadParticipants(q: Reads, actor: Actor, uids?: string[]):
   const modByKey = new Map(mods.map((m) => [`${m.participant_uid}|${m.module_id}`, m]));
   const editsByKey = new Map<string, ModuleMeta['edits']>();
   for (const e of edits) {
+    // Completed-date corrections are kept for audit only, never shown on the form (older ones were saved here).
+    if (e.reason.startsWith('Completed date changed')) continue;
     const k = `${e.participant_uid}|${e.module_id}`;
     editsByKey.set(k, [...(editsByKey.get(k) ?? []), { at: e.at.toISOString(), by: e.by_name, role: e.role, reason: e.reason }]);
   }
