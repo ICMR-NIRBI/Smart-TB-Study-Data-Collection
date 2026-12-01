@@ -393,8 +393,8 @@ const studyDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ko
 
 /**
  * Corrects the date a locked module was completed (for example when it was entered on the system later than it was
- * done on paper). Needs a reason, like reopening; the change and the reason go into the audit trail and the module's
- * edit history. Not in the future, not before screening.
+ * done on paper). Needs a reason, like reopening. The change and the reason go only into the audit trail; the form
+ * itself just shows the corrected date, with no note that it was changed. Not in the future, not before screening.
  */
 export async function setCompletedAt(tx: Tx, user: ActingUser, uid: string, id: ModuleId, whenRaw: unknown, reasonRaw: unknown): Promise<Participant> {
   const reason = typeof reasonRaw === 'string' ? reasonRaw.trim() : '';
@@ -416,7 +416,6 @@ export async function setCompletedAt(tx: Tx, user: ActingUser, uid: string, id: 
   const fmt = (d: string) => (d ? d.split('-').reverse().join('/') : 'none');
   const note = `Completed date changed from ${fmt(before)} to ${fmt(day)}: ${reason}`;
   tx.setReason(note);
-  await tx.insertOne('module_edit_reasons', { participant_uid: uid, module_id: id, at: new Date(), user_id: user.id, by_name: user.name, role: user.roleLabel, reason: note });
   await tx.updateOne('crf_modules', { _id: moduleId(uid, id) }, { $set: { completed_at: when, updated_by: user.id } });
   tx.notify({ type: 'participant', uid, module: id, kind: 'changed' });
   await touch(tx, uid);

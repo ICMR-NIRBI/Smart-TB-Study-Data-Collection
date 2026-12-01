@@ -197,7 +197,7 @@ check('a module that is not completed has no completed date to change', r.status
 await db.raw('crf_modules').updateOne({ _id: `${p1.uid}:1` }, { $set: { 'data.screeningDate': dayAt(atDay(-3)) } });
 r = await act(pi, p1.uid, 2, { action: 'completedAt', completedAt: atDay(-1), reason: 'Signed on paper the day before' });
 check('the PI corrects the completed date', r.status === 200 && dayAt(r.json.participant.meta[2].completedAt) === dayAt(atDay(-1)) && r.json.participant.meta[2].completed, `${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
-check('the change and reason show in the module history', r.json.participant.meta[2].edits.some((e) => /Completed date changed from .* to .*: Signed on paper the day before/.test(e.reason)));
+check('the form does not show that the date was changed', !r.json.participant.meta[2].edits.some((e) => /Completed date changed/.test(e.reason)));
 check('and in the audit trail', (await db.audit('crf_modules', `${p1.uid}:2`)).some((x) => /Completed date changed/.test(x.reason ?? '') && /completed_at/.test(x.changes)));
 check('who completed it is unchanged', r.json.participant.meta[2].completedBy === pi.name && origAt !== r.json.participant.meta[2].completedAt);
 
