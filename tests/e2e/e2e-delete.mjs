@@ -92,7 +92,7 @@ await worker('/api/auth/login', { method: 'POST', body: { email: c.email, passwo
 await worker('/api/auth/change-password', { method: 'POST', body: { currentPassword: 'Temp-Pass-2026x', newPassword: 'Own-Pass-2026y' } });
 await worker('/api/participants', { method: 'POST', body: {} });
 if ((await db.participantsCreatedBy(c.id)) === 0) {
-  console.log('NOTE  could not enrol a participant through the API; marking the account with an edit instead');
+  console.log('NOTE  could not enroll a participant through the API; marking the account with an edit instead');
   await db.markWorkedBy(c.id, `del-a-${stamp}@smarttb.study`);
 }
 r = await pi(`/api/admin/staff/${c.id}`, { method: 'DELETE', body: { reason: 'trying to erase real work' } });

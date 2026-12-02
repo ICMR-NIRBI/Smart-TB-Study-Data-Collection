@@ -62,7 +62,7 @@ export function AuditPanel({ accounts }: { accounts: { email: string; name: stri
   return (
     <SectionCard title="Audit trail" subtitle="Who changed what, when and why. Leave everything empty for the most recent entries.">
       <div className="space-y-4">
-        <InputField id="audit-participant" label="Participant ID" value={participant} onChange={setParticipant} placeholder="e.g. SMART-TB-001-004" />
+        <InputField id="audit-participant" label="Participant ID or enrollment ID" value={participant} onChange={setParticipant} placeholder="e.g. SMART-TB-001-004 or 01" />
         <div>
           <label htmlFor="audit-account" className="block text-sm font-semibold text-ink">
             Staff account

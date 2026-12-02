@@ -19,6 +19,8 @@ export interface M1Data {
 export interface M2Data {
   inclusion: Record<string, YesNo>;
   exclusion: Record<string, YesNo>;
+  /** Other screening checks (severe comorbidity, sputum AFB, catchment). */
+  others: Record<string, YesNo>;
   investigatorName: string;
   signDate: string;
 }
@@ -202,6 +204,8 @@ export interface Participant {
   createdAt: string;
   updatedAt: string;
   discontinuationRequested: boolean;
+  /** Serial enrollment ID (01, 02 …), given once when Module 2 is locked as successfully enrolled; never changed or reused. */
+  enrollmentId?: string;
   data: CrfData;
   meta: Record<ModuleId, ModuleMeta>;
   /** Set when the server withheld phone and address from the signed-in user. */

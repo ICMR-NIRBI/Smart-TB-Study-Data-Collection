@@ -7,6 +7,7 @@ import { ModuleStepper } from '../components/participant/ModuleStepper';
 import { ParticipantBanners } from '../components/participant/ParticipantBanners';
 import { VisitWindowChips } from '../components/participant/VisitWindowChips';
 import { ModuleHeader } from '../components/participant/ModuleHeader';
+import { enrollmentIdOf } from '../utils/gating';
 import { ModuleRenderer } from '../components/participant/ModuleRenderer';
 import { ModuleFooterMeta } from '../components/participant/ModuleFooterMeta';
 import { ModuleActionBar } from '../components/participant/ModuleActionBar';
@@ -70,7 +71,7 @@ export function ParticipantView({ uid }: { uid: string }) {
             <VisitWindowChips startDate={participant.data.m4.startDate} />
             <EditorsNotice editors={view.others} selected={view.selected} onOpen={view.selectModule} />
           </div>
-          <ModuleHeader moduleId={view.selected} access={view.access} editing={view.editing} previewOnly={view.previewOnly} />
+          <ModuleHeader moduleId={view.selected} access={view.access} editing={view.editing} previewOnly={view.previewOnly} enrollmentId={enrollmentIdOf(participant)} />
           <div key={view.selected} className="px-4 pb-8 motion-safe:animate-fade-in lg:px-0">
             <ModuleRenderer
               participant={participant}

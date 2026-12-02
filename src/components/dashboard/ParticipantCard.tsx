@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ChevronRightIcon } from 'lucide-react';
 import { StatusBadge } from '../ui/StatusBadge';
-import { completedCount, getCurrentModule, getModuleDef, isRecordLocked } from '../../utils/gating';
+import { completedCount, enrollmentIdOf, getCurrentModule, getModuleDef, isRecordLocked } from '../../utils/gating';
 import { formatDMY } from '../../utils/dates';
 import type { Participant, ParticipantStatus } from '../../types/crf';
 import type { LiveChange, LiveEditor } from '../../contexts/useLiveSync';
@@ -47,7 +47,14 @@ export function ParticipantCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-base font-semibold tabular-nums text-ink">{m1.participantId || 'New participant'}</p>
-          <p className="text-sm text-ink-muted">Screened {m1.screeningDate ? formatDMY(m1.screeningDate) : '—'}</p>
+          <p className="text-sm text-ink-muted">
+            Screened {m1.screeningDate ? formatDMY(m1.screeningDate) : '—'}
+            {enrollmentIdOf(participant) && (
+              <>
+                {' · '}Enrollment ID <strong className="font-semibold tabular-nums text-ink">{enrollmentIdOf(participant)}</strong>
+              </>
+            )}
+          </p>
         </div>
         <StatusBadge status={status} />
       </div>

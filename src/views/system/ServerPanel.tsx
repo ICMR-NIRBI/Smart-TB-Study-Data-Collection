@@ -211,7 +211,7 @@ export function ServerPanel({
                 <span className={`rounded-full px-2 py-0.5 text-xs ${site?.demo.on ? 'bg-brand-600 text-white' : 'bg-canvas text-ink-muted'}`}>{site?.demo.on ? 'On' : 'Off'}</span>
               </p>
               <p className="text-sm text-ink-muted">
-                For training: every account can fill in, lock and reopen all 10 modules and enrol test participants, whatever its role. Everything goes to a separate demo sandbox; real records are hidden and untouched. Turning demo mode off wipes everything entered during the demo.
+                For training: every account can fill in, lock and reopen all 10 modules and enroll test participants, whatever its role. Everything goes to a separate demo sandbox; real records are hidden and untouched. Turning demo mode off wipes everything entered during the demo.
               </p>
               {site?.demo.on && site.demo.since && (
                 <p className="mt-1 text-sm text-brand-800">

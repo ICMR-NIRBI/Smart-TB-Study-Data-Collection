@@ -89,7 +89,7 @@ check('they sign in showing the role name and its modules', r.status === 200 && 
 r = await person('/api/auth/change-password', { method: 'POST', body: { currentPassword: 'Temp-Pass-2026x', newPassword: 'Own-Pass-2026y' } });
 check('they set their own password', r.status === 200, JSON.stringify(r.json));
 r = await person('/api/participants', { method: 'POST', body: {} });
-check('a role without Module 1 cannot enrol participants', r.status === 403, `${r.status} ${JSON.stringify(r.json)}`);
+check('a role without Module 1 cannot enroll participants', r.status === 403, `${r.status} ${JSON.stringify(r.json)}`);
 
 // --- removal
 r = await pi(`/api/admin/roles/${role.key}`, { method: 'DELETE' });

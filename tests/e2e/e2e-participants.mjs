@@ -1,4 +1,4 @@
-// Participants and CRF modules through the API: enrolment, who may see contact details, encryption at rest, role and
+// Participants and CRF modules through the API: enrollment, who may see contact details, encryption at rest, role and
 // sequence rules, locking, reopening with a reason, PI sign-off, screen failure, discontinuation and simultaneous edits.
 // Accounts come from the database adapter, so it runs on either database. Default server: http://localhost:3100.
 // Start the server with NEXT_PUBLIC_CRF_PREVIEW=false (npm run test:e2e does) so modules open in sequence, as live.
@@ -45,7 +45,7 @@ const pk = await make('pk', 'pk_scientist', false, 'Kim Scientist');
 const dm = await make('dm', 'data_manager', true, 'Dana Manager');
 const pi = await make('pi', 'pi', true, 'Pat Investigator');
 
-const enrol = async (u) => (await u.c('/api/participants', { method: 'POST' })).json.participant;
+const enroll = async (u) => (await u.c('/api/participants', { method: 'POST' })).json.participant;
 const get = (u, uid) => u.c(`/api/participants/${uid}`);
 const patch = (u, uid, id, p) => u.c(`/api/participants/${uid}/modules/${id}`, { method: 'PATCH', body: { patch: p } });
 const act = (u, uid, id, body) => u.c(`/api/participants/${uid}/modules/${id}`, { method: 'POST', body });
@@ -53,20 +53,20 @@ const pad = (n, w = 3) => String(n).padStart(w, '0');
 let nextId = 0;
 const m1 = () => ({ participantId: `SMART-TB-${pad(stamp % 1000)}-${pad(++nextId)}`, dob: '1985-03-12', gender: 'female', ethnicity: 'Bengali', phone: '9876543210', address: '12 Test Road, Kolkata' });
 
-// --- enrolment
+// --- enrollment
 let r = await ph.c('/api/participants', { method: 'POST' });
-check('a phlebotomist cannot enrol', r.status === 403, `${r.status}`);
+check('a phlebotomist cannot enroll', r.status === 403, `${r.status}`);
 r = await pk.c('/api/participants', { method: 'POST' });
-check('a PK scientist cannot enrol', r.status === 403, `${r.status}`);
+check('a PK scientist cannot enroll', r.status === 403, `${r.status}`);
 r = await dm.c('/api/participants', { method: 'POST' });
-check('the data manager cannot enrol (no first entry)', r.status === 403, `${r.status}`);
+check('the data manager cannot enroll (no first entry)', r.status === 403, `${r.status}`);
 r = await client()('/api/participants', { method: 'POST' });
-check('signed-out visitors cannot enrol', r.status === 401, `${r.status}`);
-const p1 = await enrol(ro);
-check('a research officer enrols a participant', /^p_[a-z0-9]+_[a-z0-9]+$/.test(p1?.uid ?? ''), JSON.stringify(p1)?.slice(0, 160));
+check('signed-out visitors cannot enroll', r.status === 401, `${r.status}`);
+const p1 = await enroll(ro);
+check('a research officer enrolls a participant', /^p_[a-z0-9]+_[a-z0-9]+$/.test(p1?.uid ?? ''), JSON.stringify(p1)?.slice(0, 160));
 check('with ten empty, unlocked modules', Object.keys(p1.meta).length === 10 && Object.values(p1.meta).every((m) => !m.completed && !m.editing && m.edits.length === 0) && p1.discontinuationRequested === false);
-const piOwn = await enrol(pi);
-check('the PI can enrol too (every module is theirs)', !!piOwn?.uid);
+const piOwn = await enroll(pi);
+check('the PI can enroll too (every module is theirs)', !!piOwn?.uid);
 r = await get(ro, 'p_nothing_here');
 check('an unknown participant is a 404', r.status === 404, `${r.status}`);
 r = await ph.c('/api/participants');
@@ -113,7 +113,7 @@ check('changing only the phone keeps the address', (await view(ro)).data.m1.phon
 await patch(ro, p1.uid, 1, { phone: data1.phone });
 
 // --- a participant id can be used once
-const other = await enrol(ro);
+const other = await enroll(ro);
 r = await patch(ro, other.uid, 1, { participantId: data1.participantId });
 check('the same participant id cannot be given to a second participant', r.status === 409 && /already in use/.test(r.json.error), `${r.status} ${JSON.stringify(r.json)}`);
 r = await patch(ro, other.uid, 1, { participantId: `SMART-TB-${pad(stamp % 1000)}-${pad(++nextId)}` });
@@ -163,7 +163,7 @@ check('and the edit history stays', relocked?.edits.length === 1);
 
 // --- Module 2: only the PI signs off
 const crit = (await get(ro, p1.uid)).json.participant.data.m2;
-const eligible = { inclusion: Object.fromEntries(Object.keys(crit.inclusion).map((k) => [k, 'yes'])), exclusion: Object.fromEntries(Object.keys(crit.exclusion).map((k) => [k, 'no'])), investigatorName: 'Dr Test', signDate: '' };
+const eligible = { inclusion: Object.fromEntries(Object.keys(crit.inclusion).map((k) => [k, 'yes'])), exclusion: Object.fromEntries(Object.keys(crit.exclusion).map((k) => [k, 'no'])), others: { severeComorbidity: 'no', sputumAfb: 'yes', catchment: 'yes' }, investigatorName: 'Dr Test', signDate: '' };
 const isoDay = (offset = 0) => { const d = new Date(Date.now() + offset * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 eligible.signDate = isoDay();
 r = await patch(ro, p1.uid, 2, eligible);
@@ -180,6 +180,42 @@ r = await patch(ro, p1.uid, 2, { signDate: isoDay() });
 r = await act(pi, p1.uid, 2, { action: 'complete' });
 check('the PI signs it off', r.status === 200 && r.json.participant.meta[2].completed && r.json.participant.meta[2].completedBy === pi.name, `${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
 check('an eligible participant moves on to Module 3', r.json.participant.data.m10.status !== 'discontinued');
+const firstNo = r.json.participant.enrollmentId;
+check('and gets a serial enrollment ID', /^\d{2,}$/.test(firstNo ?? ''), JSON.stringify(firstNo));
+
+// --- the "Others" checks and the serial enrollment ID
+{
+  const e2 = await enroll(ro);
+  check('a new participant has no enrollment ID yet', !e2.enrollmentId);
+  await patch(ro, e2.uid, 1, m1());
+  await act(ro, e2.uid, 1, { action: 'complete' });
+  await patch(ro, e2.uid, 2, { ...eligible, others: { severeComorbidity: 'no', sputumAfb: '', catchment: 'yes' } });
+  r = await act(pi, e2.uid, 2, { action: 'complete' });
+  check('every "Others" question must be answered', r.status === 422 && !!r.json.details?.['oth.sputumAfb'], `${r.status} ${JSON.stringify(r.json)}`);
+  await patch(ro, e2.uid, 2, { others: { severeComorbidity: 'no', sputumAfb: 'yes', catchment: 'yes' } });
+  r = await act(pi, e2.uid, 2, { action: 'complete' });
+  const secondNo = r.json.participant?.enrollmentId;
+  check('the next one enrolled gets the next number', r.status === 200 && Number(secondNo) === Number(firstNo) + 1, `${firstNo} then ${secondNo}`);
+  r = await act(pi, p1.uid, 2, { action: 'reopen', reason: 'Checking the screening answers again' });
+  r = await act(pi, p1.uid, 2, { action: 'complete' });
+  check('locking Module 2 again keeps the same enrollment ID', r.status === 200 && r.json.participant.enrollmentId === firstNo, `${r.status} ${r.json.participant?.enrollmentId}`);
+  check('the enrollment ID is in the audit trail', (await db.audit('participants', e2.uid)).some((x) => /enrollment_no/.test(x.changes)));
+
+  for (const [field, value, label] of [['severeComorbidity', 'yes', 'a severe comorbidity'], ['sputumAfb', 'no', 'a negative sputum AFB'], ['catchment', 'no', 'no catchment feasibility']]) {
+    const x = await enroll(ro);
+    await patch(ro, x.uid, 1, m1());
+    await act(ro, x.uid, 1, { action: 'complete' });
+    await patch(ro, x.uid, 2, { ...eligible, others: { ...eligible.others, [field]: value } });
+    r = await act(pi, x.uid, 2, { action: 'complete' });
+    check(`${label} is a screen failure, with no enrollment ID`, r.status === 200 && r.json.participant.data.m10.reason === 'screen_failure' && !r.json.participant.enrollmentId, `${r.status} ${JSON.stringify(r.json.participant?.data?.m10)} ${r.json.participant?.enrollmentId}`);
+  }
+  const third = await enroll(ro);
+  await patch(ro, third.uid, 1, m1());
+  await act(ro, third.uid, 1, { action: 'complete' });
+  await patch(ro, third.uid, 2, eligible);
+  r = await act(pi, third.uid, 2, { action: 'complete' });
+  check('screen failures use up no numbers', Number(r.json.participant?.enrollmentId) === Number(secondNo) + 1, `${secondNo} then ${r.json.participant?.enrollmentId}`);
+}
 
 // --- the completed date of a locked module can be corrected, with a reason
 const origAt = r.json.participant.meta[2].completedAt;
@@ -212,21 +248,24 @@ check('who completed it is unchanged', r.json.participant.meta[2].completedBy ==
   const row = ar.json.rows?.find((x) => x.what === 'Completed date changed');
   check('the audit trail shows the date change as its own entry', ar.status === 200 && !!row && dayAt(row.dateChange.from) === dayAt(origAt) && dayAt(row.dateChange.to) === dayAt(atDay(-1)), `${ar.status} ${JSON.stringify(row ?? ar.json).slice(0, 300)}`);
   check('with the reason on its own and no clutter', row?.reason === 'Signed on paper the day before' && row?.changes === '', JSON.stringify(row));
+  const byNo = await sys(`/api/system/audit?participant=${firstNo}`);
+  check('the audit trail can be searched by enrollment ID, and shows it', byNo.status === 200 && byNo.json.rows.length > 0 && byNo.json.rows.every((x) => !/^p_/.test(x.record)) && byNo.json.rows.some((x) => x.record.includes(`Enrollment ID ${firstNo}`)), `${byNo.status} ${JSON.stringify(byNo.json).slice(0, 300)}`);
 }
 
 // --- a screen failure closes the participant out
-const sf = await enrol(ro);
+const sf = await enroll(ro);
 await patch(ro, sf.uid, 1, m1());
 await act(ro, sf.uid, 1, { action: 'complete' });
 const exclusion = { ...eligible.exclusion, [Object.keys(eligible.exclusion)[0]]: 'yes' };
 await patch(ro, sf.uid, 2, { ...eligible, exclusion });
 r = await act(pi, sf.uid, 2, { action: 'complete' });
 check('an ineligible result on sign-off records a screen failure in Module 10', r.status === 200 && r.json.participant.data.m10.status === 'discontinued' && r.json.participant.data.m10.reason === 'screen_failure', `${r.status} ${JSON.stringify(r.json.participant?.data?.m10)}`);
+check('and gives no enrollment ID', !r.json.participant.enrollmentId);
 r = await patch(ro, sf.uid, 3, { height: '165' });
 check('and the later modules are locked', r.status === 409, `${r.status}`);
 
 // --- discontinuing
-const dc = await enrol(ro);
+const dc = await enroll(ro);
 await patch(ro, dc.uid, 1, m1());
 await act(ro, dc.uid, 1, { action: 'complete' });
 r = await ph.c(`/api/participants/${dc.uid}`, { method: 'POST', body: { action: 'discontinue', reason: 'withdrawal' } });
@@ -241,7 +280,7 @@ r = await patch(ro, dc.uid, 3, { height: '165' });
 check('after discontinuing, the middle modules are locked', r.status === 409, `${r.status}`);
 
 // --- simultaneous edits
-const rc = await enrol(ro);
+const rc = await enroll(ro);
 const [a, b] = await Promise.all([patch(ro, rc.uid, 1, { ethnicity: 'Parallel A' }), patch(ro, rc.uid, 1, { dob: '1990-01-02' })]);
 const merged = (await view2(rc.uid)).data.m1;
 async function view2(uid) {
@@ -259,7 +298,7 @@ check('reopening twice at once is allowed, and each reason is kept', [d1.status,
 
 // --- the participant record itself is audited
 const audit = await db.audit('participants', p1.uid);
-check('enrolment is in the audit trail, by the person who did it', audit[0]?.action === 'INSERT', JSON.stringify(audit.map((x) => x.action)));
+check('enrollment is in the audit trail, by the person who did it', audit[0]?.action === 'INSERT', JSON.stringify(audit.map((x) => x.action)));
 
 // --- the list: most recently touched first
 r = await pi.c('/api/participants');

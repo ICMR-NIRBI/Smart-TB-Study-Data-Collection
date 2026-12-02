@@ -74,6 +74,19 @@ export class Tx {
     await db.collection(LOCKS_COLLECTION).updateOne({ _id: name as never }, { $inc: { n: 1 } }, { session: this.session, upsert: true });
   }
 
+  /**
+   * The next number of a named counter (1, 2, 3 …), taken inside the transaction: if it is rolled back the number is not
+   * used up, and once committed it is never given out again, even if the record that got it is later removed. Counters
+   * named `participant:…` live in the demo sandbox in demo mode, like participant locks.
+   */
+  async nextNumber(name: string): Promise<number> {
+    const db = this.demoDb && name.startsWith('participant:') ? this.demoDb : this.db;
+    const doc = await db
+      .collection(LOCKS_COLLECTION)
+      .findOneAndUpdate({ _id: `counter:${name}` as never }, { $inc: { n: 1 } }, { session: this.session, upsert: true, returnDocument: 'after' });
+    return (doc?.n as number) ?? 1;
+  }
+
   // --- writing
   async insertOne(name: string, doc: Doc): Promise<void> {
     await this.col(name).insertOne(doc, { session: this.session });

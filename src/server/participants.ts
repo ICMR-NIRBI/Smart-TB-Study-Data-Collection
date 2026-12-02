@@ -12,6 +12,7 @@ import { isDuplicateKey } from './mongo/client';
 import type { Reads, Tx } from './mongo/tx';
 
 import { ApiError } from './errors';
+import { formatEnrollmentId } from '../data/criteria';
 export { ApiError };
 
 export interface ActingUser extends Actor {
@@ -29,6 +30,8 @@ const CONTACT_FIELDS = ['phone', 'address'] as const;
 interface ParticipantDoc {
   _id: string;
   discontinuation_requested: boolean;
+  /** Serial enrollment number, set once when Module 2 is locked as successfully enrolled. */
+  enrollment_no?: number;
   created_at: Date;
   created_by: string | null;
   updated_at: Date;
@@ -106,6 +109,7 @@ export async function loadParticipants(q: Reads, actor: Actor, uids?: string[]):
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
       discontinuationRequested: row.discontinuation_requested,
+      ...(typeof row.enrollment_no === 'number' ? { enrollmentId: formatEnrollmentId(row.enrollment_no) } : {}),
       data,
       meta,
       ...(showContacts ? {} : { contactsHidden: true }),
@@ -368,6 +372,11 @@ export async function completeModule(tx: Tx, user: ActingUser, uid: string, id: 
   // A failed eligibility check closes the participant out as a screen failure (Module 2 data is unchanged by locking).
   if (id === 2 && evaluateEligibility(p.data.m2).eligible === false) {
     await tx.updateOne('crf_modules', { _id: moduleId(uid, 10) }, { $set: { 'data.status': 'discontinued', 'data.reason': 'screen_failure', updated_by: user.id } });
+  }
+  // Successfully enrolled: the next serial enrollment ID, given once. It never changes and is never reused.
+  if (id === 2 && evaluateEligibility(p.data.m2).eligible === true && !p.enrollmentId) {
+    const n = await tx.nextNumber('participant:enrollment');
+    await tx.updateOne('participants', { _id: uid as never }, { $set: { enrollment_no: n, updated_by: user.id } });
   }
   tx.notify({ type: 'participant', uid, module: id, kind: 'locked' });
   await touch(tx, uid);

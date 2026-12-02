@@ -32,7 +32,7 @@ const dm = await login('test4@smarttb.study');
 
 let r = await ro('/api/participants', 'POST', {});
 const uid = r.json.uid ?? r.json.participant?.uid;
-check('the research officer enrols a participant', r.status === 200 && !!uid, JSON.stringify(r.json).slice(0, 120));
+check('the research officer enrolls a participant', r.status === 200 && !!uid, JSON.stringify(r.json).slice(0, 120));
 
 // Reading: every role gets the full record, every module included.
 for (const [name, c] of [['PI', pi], ['research officer', ro], ['phlebotomist', ph], ['PK scientist', pk], ['data manager', dm]]) {

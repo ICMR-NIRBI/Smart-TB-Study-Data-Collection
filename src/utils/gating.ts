@@ -16,6 +16,11 @@ export function isIneligible(p: Participant): boolean {
   return p.meta[2].completed && evaluateEligibility(p.data.m2).eligible === false;
 }
 
+/** The enrollment ID to show, or undefined (none yet, or Module 2 later changed to a screen failure: it stays on record). */
+export function enrollmentIdOf(p: Participant): string | undefined {
+  return p.enrollmentId && !isIneligible(p) ? p.enrollmentId : undefined;
+}
+
 export function isRecordLocked(p: Participant): boolean {
   return p.meta[10].completed;
 }

@@ -66,8 +66,8 @@ const upload = (c, uid, { bytes = jpeg, timepoint = '0', kind = 'blood', imageId
   return c(`/api/participants/${uid}/images`, { method: 'POST', form });
 };
 
-const enrol = async () => (await ro('/api/participants', { method: 'POST' })).json.participant.uid;
-const uid = await enrol();
+const enroll = async () => (await ro('/api/participants', { method: 'POST' })).json.participant.uid;
+const uid = await enroll();
 
 // --- while Module 5 is not yet open
 let r = await upload(ph, uid);

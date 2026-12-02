@@ -1,4 +1,4 @@
-import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA } from './criteria';
+import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA, OTHER_CRITERIA } from './criteria';
 import { TIMEPOINTS } from './timepoints';
 import { STAFF } from './staff';
 import { emptyCrf, emptyMetaMap, emptyTimepoint } from '../utils/participant';
@@ -35,6 +35,7 @@ function screening(date: string, exclusionYes: string[] = []): CrfData['m2'] {
     exclusion: Object.fromEntries(
       EXCLUSION_CRITERIA.map((c) => [c.key, exclusionYes.includes(c.key) ? 'yes' : 'no']),
     ) as Record<string, YesNo>,
+    others: Object.fromEntries(OTHER_CRITERIA.map((c) => [c.key, c.need])) as Record<string, YesNo>,
     investigatorName: STAFF.demo.name,
     signDate: date,
   };

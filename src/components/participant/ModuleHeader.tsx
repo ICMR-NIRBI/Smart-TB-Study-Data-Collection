@@ -7,9 +7,11 @@ interface ModuleHeaderProps {
   access: ModuleAccess;
   editing: boolean;
   previewOnly?: boolean;
+  /** Shown on Modules 3–10 once the participant is enrolled. */
+  enrollmentId?: string;
 }
 
-export function ModuleHeader({ moduleId, access, editing, previewOnly }: ModuleHeaderProps) {
+export function ModuleHeader({ moduleId, access, editing, previewOnly, enrollmentId }: ModuleHeaderProps) {
   const def = getModuleDef(moduleId);
   const chip = previewOnly
     ? { label: 'Not open yet — view only', cls: 'bg-lock-100 text-lock-600 ring-line' }
@@ -29,6 +31,11 @@ export function ModuleHeader({ moduleId, access, editing, previewOnly }: ModuleH
       </div>
       <h2 className="mt-1.5 text-xl font-semibold leading-snug text-ink sm:text-2xl">{def.title}</h2>
       <p className="mt-1 text-sm text-ink-muted">{def.timing}</p>
+      {enrollmentId && moduleId >= 3 && (
+        <p className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm text-brand-800">
+          Enrollment ID <strong className="text-base tabular-nums">{enrollmentId}</strong>
+        </p>
+      )}
     </div>
   );
 }

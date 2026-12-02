@@ -188,7 +188,7 @@ try {
   const realBefore = (await pi('/api/participants')).json;
   const realCount = (realBefore.participants ?? realBefore).length;
   r = await phleb('/api/participants', { method: 'POST' });
-  check('outside demo mode a phlebotomist cannot enrol', r.status === 403, `${r.status}`);
+  check('outside demo mode a phlebotomist cannot enroll', r.status === 403, `${r.status}`);
 
   r = await sys('/api/system/site', { method: 'POST', body: { kind: 'demo', on: true } });
   check('demo mode turns on with one click', r.status === 200 && r.json.demo?.on === true && !!r.json.demo.since, `${r.status} ${JSON.stringify(r.json)}`);
@@ -200,7 +200,7 @@ try {
   check('and cannot be opened', r.status === 404, `${r.status}`);
   r = await phleb('/api/participants', { method: 'POST' });
   const demoUid = r.json.participant?.uid;
-  check('in demo mode a phlebotomist can enrol', r.status === 200 && !!demoUid, `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
+  check('in demo mode a phlebotomist can enroll', r.status === 200 && !!demoUid, `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
   r = await phleb(`/api/participants/${demoUid}/modules/1`, { method: 'PATCH', body: { patch: { address: 'Demo ward' } } });
   check('and fill in Module 1, which is not its role', r.status === 200, `${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);
   r = await phleb(`/api/participants/${demoUid}/modules/6`, { method: 'PATCH', body: { patch: { scientistName: 'Demo' } } });

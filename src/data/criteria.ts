@@ -11,6 +11,20 @@ export const INCLUSION_CRITERIA: Criterion[] = [
   { key: 'consent', label: 'Written informed consent provided before any study procedure' },
 ];
 
+/** Other screening checks: each has one answer that allows enrollment. */
+export interface OtherCriterion extends Criterion {
+  need: 'yes' | 'no';
+}
+
+export const OTHER_CRITERIA: OtherCriterion[] = [
+  { key: 'severeComorbidity', label: 'Any severe comorbidity', need: 'no' },
+  { key: 'sputumAfb', label: 'Sputum AFB positive', need: 'yes' },
+  { key: 'catchment', label: 'Catchment feasible', need: 'yes' },
+];
+
+/** The enrollment ID as shown: 01, 02 … (a serial number given when Module 2 is locked as successfully enrolled). */
+export const formatEnrollmentId = (n: number) => String(n).padStart(2, '0');
+
 export const EXCLUSION_CRITERIA: Criterion[] = [
   { key: 'eptb', label: 'Extra-pulmonary TB' },
   { key: 'hiv', label: 'Known HIV co-infection' },

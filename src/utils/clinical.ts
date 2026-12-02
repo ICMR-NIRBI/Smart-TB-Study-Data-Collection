@@ -1,4 +1,4 @@
-import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA, type Criterion } from '../data/criteria';
+import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA, OTHER_CRITERIA, type Criterion, type OtherCriterion } from '../data/criteria';
 import { timeToMinutes } from './dates';
 import type { Gender, M2Data, M3Data, WeightBand } from '../types/crf';
 
@@ -61,18 +61,23 @@ export interface EligibilityResult {
   total: number;
   failedInclusion: Criterion[];
   positiveExclusion: Criterion[];
+  /** Other checks answered the wrong way (e.g. sputum AFB not positive). */
+  failedOthers: OtherCriterion[];
 }
 
 export function evaluateEligibility(m2: M2Data): EligibilityResult {
   const failedInclusion = INCLUSION_CRITERIA.filter((c) => m2.inclusion[c.key] === 'no');
   const positiveExclusion = EXCLUSION_CRITERIA.filter((c) => m2.exclusion[c.key] === 'yes');
-  const total = INCLUSION_CRITERIA.length + EXCLUSION_CRITERIA.length;
+  const others = m2.others ?? {};
+  const failedOthers = OTHER_CRITERIA.filter((c) => others[c.key] && others[c.key] !== c.need);
+  const total = INCLUSION_CRITERIA.length + EXCLUSION_CRITERIA.length + OTHER_CRITERIA.length;
   const answered =
     INCLUSION_CRITERIA.filter((c) => m2.inclusion[c.key]).length +
-    EXCLUSION_CRITERIA.filter((c) => m2.exclusion[c.key]).length;
-  const anyFail = failedInclusion.length > 0 || positiveExclusion.length > 0;
+    EXCLUSION_CRITERIA.filter((c) => m2.exclusion[c.key]).length +
+    OTHER_CRITERIA.filter((c) => others[c.key]).length;
+  const anyFail = failedInclusion.length > 0 || positiveExclusion.length > 0 || failedOthers.length > 0;
   const eligible = anyFail ? false : answered === total ? true : null;
-  return { eligible, answered, total, failedInclusion, positiveExclusion };
+  return { eligible, answered, total, failedInclusion, positiveExclusion, failedOthers };
 }
 
 const AST_ALT_LIMIT = 120; // 3 × ULN (40 U/L)

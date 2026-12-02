@@ -1,4 +1,4 @@
-import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA } from '../data/criteria';
+import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA, OTHER_CRITERIA } from '../data/criteria';
 import { TIMEPOINTS } from '../data/timepoints';
 import { DRUGS } from '../data/drugs';
 import { todayISO } from './dates';
@@ -68,6 +68,7 @@ export function emptyCrf(): CrfData {
     m2: {
       inclusion: Object.fromEntries(INCLUSION_CRITERIA.map((c) => [c.key, ''])) as Record<string, YesNo>,
       exclusion: Object.fromEntries(EXCLUSION_CRITERIA.map((c) => [c.key, ''])) as Record<string, YesNo>,
+      others: Object.fromEntries(OTHER_CRITERIA.map((c) => [c.key, ''])) as Record<string, YesNo>,
       investigatorName: '',
       signDate: '',
     },

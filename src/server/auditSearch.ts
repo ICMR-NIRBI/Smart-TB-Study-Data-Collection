@@ -1,6 +1,7 @@
 import { ApiError } from './errors';
 import type { AuditChange } from './mongo/audit';
 import { reader } from './mongo/tx';
+import { formatEnrollmentId } from '../data/criteria';
 
 /*
  * Searching the audit trail from System control: by participant (study ID), by staff account (email), and by date.
@@ -67,13 +68,23 @@ export async function searchAudit(input: Record<string, unknown>, max = 500): Pr
   const and: Record<string, unknown>[] = [];
 
   if (participant) {
-    const byStudyId = await reader.find<{ participant_uid: string }>(
-      'crf_modules',
-      { module_id: 1, 'data.participantId': { $regex: `^${escapeRegex(participant)}$`, $options: 'i' } } as never,
-      { projection: { participant_uid: 1 } },
-    );
-    const uids = [...new Set([...byStudyId.map((d) => d.participant_uid), ...((await reader.count('participants', { _id: participant as never })) ? [participant] : [])])];
-    if (!uids.length) throw new ApiError(404, `No participant with the ID ${participant}`);
+    // A plain number (01, 2 …) is an enrollment ID; anything else a study ID (SMART-TB-###-###) or record key.
+    const enrollmentNo = /^\d{1,6}$/.test(participant) ? Number(participant) : null;
+    const byStudyId =
+      enrollmentNo === null
+        ? await reader.find<{ participant_uid: string }>(
+            'crf_modules',
+            { module_id: 1, 'data.participantId': { $regex: `^${escapeRegex(participant)}$`, $options: 'i' } } as never,
+            { projection: { participant_uid: 1 } },
+          )
+        : (await reader.find<{ _id: string }>('participants', { enrollment_no: enrollmentNo } as never, { projection: { _id: 1 } })).map((d) => ({ participant_uid: d._id }));
+    const uids = [
+      ...new Set([
+        ...byStudyId.map((d) => d.participant_uid),
+        ...(enrollmentNo === null && (await reader.count('participants', { _id: participant as never })) ? [participant] : []),
+      ]),
+    ];
+    if (!uids.length) throw new ApiError(404, enrollmentNo === null ? `No participant with the ID ${participant}` : `No participant with the enrollment ID ${formatEnrollmentId(enrollmentNo)}`);
     const images = (await reader.find<{ _id: string }>('crf_images', { participant_uid: { $in: uids } }, { projection: { _id: 1 } })).map((d) => d._id);
     and.push({ $or: [{ row_key: { $in: [...uids, ...images] } }, { row_key: { $regex: `^(${uids.map(escapeRegex).join('|')}):` } }] });
   }
@@ -104,7 +115,14 @@ export async function searchAudit(input: Record<string, unknown>, max = 500): Pr
   const studyIds = uidsMentioned.length
     ? await reader.find<{ participant_uid: string; data: { participantId?: string } }>('crf_modules', { module_id: 1, participant_uid: { $in: uidsMentioned } }, { projection: { participant_uid: 1, 'data.participantId': 1 } })
     : [];
-  const studyId = (uid: string) => studyIds.find((s) => s.participant_uid === uid)?.data?.participantId || uid;
+  const enrolled = uidsMentioned.length
+    ? await reader.find<{ _id: string; enrollment_no?: number }>('participants', { _id: { $in: uidsMentioned } as never, enrollment_no: { $type: 'number' } } as never, { projection: { enrollment_no: 1 } })
+    : [];
+  const studyId = (uid: string) => {
+    const id = studyIds.find((s) => s.participant_uid === uid)?.data?.participantId || uid;
+    const no = enrolled.find((e) => e._id === uid)?.enrollment_no;
+    return typeof no === 'number' ? `${id} (Enrollment ID ${formatEnrollmentId(no)})` : id;
+  };
 
   const rows = page.map<AuditRow>((d) => {
     const [base, mod] = d.row_key.split(':');

@@ -92,7 +92,12 @@ export const SPECS: CollectionSpec[] = [
     indexes: [{ key: { token_hash: 1 }, options: { name: 'token_unique', unique: true } }],
   },
   // Study data: nothing is ever removed from these.
-  { name: 'participants', privileges: RW, audit: { keyFields: ['_id'], noise: ['updated_at', 'updated_by'] } },
+  {
+    name: 'participants',
+    privileges: RW,
+    audit: { keyFields: ['_id'], noise: ['updated_at', 'updated_by'] },
+    indexes: [{ key: { enrollment_no: 1 }, options: { name: 'enrollment_no_unique', unique: true, partialFilterExpression: { enrollment_no: { $type: 'number' } } } }],
+  },
   {
     name: 'crf_modules',
     privileges: RW,

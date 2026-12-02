@@ -1,4 +1,4 @@
-import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA } from '../data/criteria';
+import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA, OTHER_CRITERIA } from '../data/criteria';
 import { DRUGS } from '../data/drugs';
 import { TIMEPOINTS } from '../data/timepoints';
 import { MEALS } from '../data/timepoints';
@@ -72,6 +72,7 @@ function v2(p: Participant): Errors {
   const e: Errors = {};
   INCLUSION_CRITERIA.forEach((c) => need(e, `inc.${c.key}`, d.inclusion[c.key] ?? '', 'Answer Yes or No'));
   EXCLUSION_CRITERIA.forEach((c) => need(e, `exc.${c.key}`, d.exclusion[c.key] ?? '', 'Answer Yes or No'));
+  OTHER_CRITERIA.forEach((c) => need(e, `oth.${c.key}`, d.others?.[c.key] ?? '', 'Answer Yes or No'));
   need(e, 'investigatorName', d.investigatorName.trim());
   needSignDate(e, d.signDate ?? '', p);
   return e;
