@@ -206,7 +206,7 @@ export interface Participant {
   createdAt: string;
   updatedAt: string;
   discontinuationRequested: boolean;
-  /** Serial enrollment ID (01, 02 …), given once when Module 2 is locked as successfully enrolled; never changed or reused. */
+  /** Serial enrollment ID (STB-001, STB-002 …), given once when Module 2 is locked as successfully enrolled; never changed or reused. */
   enrollmentId?: string;
   data: CrfData;
   meta: Record<ModuleId, ModuleMeta>;

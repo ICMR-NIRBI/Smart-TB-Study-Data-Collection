@@ -33,7 +33,7 @@ export function ModuleHeader({ moduleId, access, editing, previewOnly, enrollmen
       <p className="mt-1 text-sm text-ink-muted">{def.timing}</p>
       {enrollmentId && moduleId >= 3 && (
         <p className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm text-brand-800">
-          Enrollment ID <strong className="text-base tabular-nums">{enrollmentId}</strong>
+          Enrollment ID: <strong className="text-base tabular-nums">{enrollmentId}</strong>
         </p>
       )}
     </div>

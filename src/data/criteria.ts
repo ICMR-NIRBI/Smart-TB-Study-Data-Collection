@@ -24,8 +24,13 @@ export const OTHER_CRITERIA: OtherCriterion[] = [
   { key: 'catchment', label: 'Catchment feasible', need: 'yes' },
 ];
 
-/** The enrollment ID as shown: 01, 02 … (a serial number given when Module 2 is locked as successfully enrolled). */
-export const formatEnrollmentId = (n: number) => String(n).padStart(2, '0');
+/** The enrollment ID as shown: STB-001, STB-002 … (a serial number given when Module 2 is locked as successfully enrolled). */
+export const formatEnrollmentId = (n: number) => `STB-${String(n).padStart(3, '0')}`;
+/** The serial number in a typed enrollment ID: "STB-001", "STB001", "001" or "1" → 1; anything else → null. */
+export const parseEnrollmentId = (text: string): number | null => {
+  const m = /^(?:STB-?)?(\d{1,6})$/i.exec(text.trim());
+  return m ? Number(m[1]) : null;
+};
 
 export const EXCLUSION_CRITERIA: Criterion[] = [
   { key: 'eptb', label: 'Extra-pulmonary TB' },

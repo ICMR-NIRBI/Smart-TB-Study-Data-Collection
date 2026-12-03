@@ -125,7 +125,7 @@ export function Module2Eligibility({ participant, data, update, readOnly, errors
         )}
         {result.eligible === true && participant.enrollmentId && (
           <p className="mt-2 text-sm text-ink-soft">
-            Enrollment ID <strong className="tabular-nums text-ink">{participant.enrollmentId}</strong>
+            Enrollment ID: <strong className="tabular-nums text-ink">{participant.enrollmentId}</strong>
           </p>
         )}
         {result.eligible === true && !participant.enrollmentId && !readOnly && (

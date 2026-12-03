@@ -51,7 +51,7 @@ export function ParticipantCard({
             Screened {m1.screeningDate ? formatDMY(m1.screeningDate) : '—'}
             {enrollmentIdOf(participant) && (
               <>
-                {' · '}Enrollment ID <strong className="font-semibold tabular-nums text-ink">{enrollmentIdOf(participant)}</strong>
+                {' · '}Enrollment ID: <strong className="font-semibold tabular-nums text-ink">{enrollmentIdOf(participant)}</strong>
               </>
             )}
           </p>

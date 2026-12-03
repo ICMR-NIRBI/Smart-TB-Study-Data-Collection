@@ -181,7 +181,8 @@ r = await act(pi, p1.uid, 2, { action: 'complete' });
 check('the PI signs it off', r.status === 200 && r.json.participant.meta[2].completed && r.json.participant.meta[2].completedBy === pi.name, `${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
 check('an eligible participant moves on to Module 3', r.json.participant.data.m10.status !== 'discontinued');
 const firstNo = r.json.participant.enrollmentId;
-check('and gets a serial enrollment ID', /^\d{2,}$/.test(firstNo ?? ''), JSON.stringify(firstNo));
+check('and gets a serial enrollment ID like STB-001', /^STB-\d{3,}$/.test(firstNo ?? ''), JSON.stringify(firstNo));
+const serial = (id) => Number(String(id ?? '').replace(/^STB-/, ''));
 
 // --- the "Others" checks and the serial enrollment ID
 {
@@ -195,7 +196,7 @@ check('and gets a serial enrollment ID', /^\d{2,}$/.test(firstNo ?? ''), JSON.st
   await patch(ro, e2.uid, 2, { others: { severeComorbidity: 'no', sputumAfb: 'yes', catchment: 'yes' } });
   r = await act(pi, e2.uid, 2, { action: 'complete' });
   const secondNo = r.json.participant?.enrollmentId;
-  check('the next one enrolled gets the next number', r.status === 200 && Number(secondNo) === Number(firstNo) + 1, `${firstNo} then ${secondNo}`);
+  check('the next one enrolled gets the next number', r.status === 200 && serial(secondNo) === serial(firstNo) + 1, `${firstNo} then ${secondNo}`);
   r = await act(pi, p1.uid, 2, { action: 'reopen', reason: 'Checking the screening answers again' });
   r = await act(pi, p1.uid, 2, { action: 'complete' });
   check('locking Module 2 again keeps the same enrollment ID', r.status === 200 && r.json.participant.enrollmentId === firstNo, `${r.status} ${r.json.participant?.enrollmentId}`);
@@ -222,7 +223,7 @@ check('and gets a serial enrollment ID', /^\d{2,}$/.test(firstNo ?? ''), JSON.st
   await act(ro, third.uid, 1, { action: 'complete' });
   await patch(ro, third.uid, 2, eligible);
   r = await act(pi, third.uid, 2, { action: 'complete' });
-  check('screen failures use up no numbers', Number(r.json.participant?.enrollmentId) === Number(secondNo) + 1, `${secondNo} then ${r.json.participant?.enrollmentId}`);
+  check('screen failures use up no numbers', serial(r.json.participant?.enrollmentId) === serial(secondNo) + 1, `${secondNo} then ${r.json.participant?.enrollmentId}`);
 }
 
 // --- the completed date of a locked module can be corrected, with a reason
@@ -257,7 +258,9 @@ check('who completed it is unchanged', r.json.participant.meta[2].completedBy ==
   check('the audit trail shows the date change as its own entry', ar.status === 200 && !!row && dayAt(row.dateChange.from) === dayAt(origAt) && dayAt(row.dateChange.to) === dayAt(atDay(-1)), `${ar.status} ${JSON.stringify(row ?? ar.json).slice(0, 300)}`);
   check('with the reason on its own and no clutter', row?.reason === 'Signed on paper the day before' && row?.changes === '', JSON.stringify(row));
   const byNo = await sys(`/api/system/audit?participant=${firstNo}`);
-  check('the audit trail can be searched by enrollment ID, and shows it', byNo.status === 200 && byNo.json.rows.length > 0 && byNo.json.rows.every((x) => !/^p_/.test(x.record)) && byNo.json.rows.some((x) => x.record.includes(`Enrollment ID ${firstNo}`)), `${byNo.status} ${JSON.stringify(byNo.json).slice(0, 300)}`);
+  const byDigits = await sys(`/api/system/audit?participant=${serial(firstNo)}`);
+  check('typing just the number finds the same participant', byDigits.status === 200 && byDigits.json.rows.length === byNo.json.rows.length, `${byDigits.status}`);
+  check('the audit trail can be searched by enrollment ID, and shows it', byNo.status === 200 && byNo.json.rows.length > 0 && byNo.json.rows.every((x) => !/^p_/.test(x.record)) && byNo.json.rows.some((x) => x.record.includes(`Enrollment ID: ${firstNo}`)), `${byNo.status} ${JSON.stringify(byNo.json).slice(0, 300)}`);
 }
 
 // --- a screen failure closes the participant out

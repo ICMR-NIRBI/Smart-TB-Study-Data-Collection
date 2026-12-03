@@ -1,7 +1,7 @@
 import { ApiError } from './errors';
 import type { AuditChange } from './mongo/audit';
 import { reader } from './mongo/tx';
-import { formatEnrollmentId } from '../data/criteria';
+import { formatEnrollmentId, parseEnrollmentId } from '../data/criteria';
 
 /*
  * Searching the audit trail from System control: by participant (study ID), by staff account (email), and by date.
@@ -68,8 +68,8 @@ export async function searchAudit(input: Record<string, unknown>, max = 500): Pr
   const and: Record<string, unknown>[] = [];
 
   if (participant) {
-    // A plain number (01, 2 …) is an enrollment ID; anything else a study ID (SMART-TB-###-###) or record key.
-    const enrollmentNo = /^\d{1,6}$/.test(participant) ? Number(participant) : null;
+    // An enrollment ID (STB-001, 001, 1) or else a study ID (SMART-TB-###-###) or record key.
+    const enrollmentNo = parseEnrollmentId(participant);
     const byStudyId =
       enrollmentNo === null
         ? await reader.find<{ participant_uid: string }>(
@@ -121,7 +121,7 @@ export async function searchAudit(input: Record<string, unknown>, max = 500): Pr
   const studyId = (uid: string) => {
     const id = studyIds.find((s) => s.participant_uid === uid)?.data?.participantId || uid;
     const no = enrolled.find((e) => e._id === uid)?.enrollment_no;
-    return typeof no === 'number' ? `${id} (Enrollment ID ${formatEnrollmentId(no)})` : id;
+    return typeof no === 'number' ? `${id} (Enrollment ID: ${formatEnrollmentId(no)})` : id;
   };
 
   const rows = page.map<AuditRow>((d) => {
