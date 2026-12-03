@@ -72,7 +72,11 @@ function v2(p: Participant): Errors {
   const e: Errors = {};
   INCLUSION_CRITERIA.forEach((c) => need(e, `inc.${c.key}`, d.inclusion[c.key] ?? '', 'Answer Yes or No'));
   EXCLUSION_CRITERIA.forEach((c) => need(e, `exc.${c.key}`, d.exclusion[c.key] ?? '', 'Answer Yes or No'));
-  OTHER_CRITERIA.forEach((c) => need(e, `oth.${c.key}`, d.others?.[c.key] ?? '', 'Answer Yes or No'));
+  OTHER_CRITERIA.forEach((c) => {
+    const v = d.others?.[c.key] ?? '';
+    need(e, `oth.${c.key}`, v, c.allowNotDone ? 'Answer Yes, No or Not done' : 'Answer Yes or No');
+    if (v === 'not_done' && !c.allowNotDone) e[`oth.${c.key}`] = 'Answer Yes or No';
+  });
   need(e, 'investigatorName', d.investigatorName.trim());
   needSignDate(e, d.signDate ?? '', p);
   return e;

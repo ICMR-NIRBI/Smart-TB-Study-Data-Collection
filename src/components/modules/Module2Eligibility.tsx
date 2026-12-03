@@ -4,7 +4,7 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { SignOffFields } from '../ui/SignOffFields';
 import { EXCLUSION_CRITERIA, INCLUSION_CRITERIA, OTHER_CRITERIA, type Criterion, type OtherCriterion } from '../../data/criteria';
 import { evaluateEligibility } from '../../utils/clinical';
-import type { ModuleProps, YesNo } from '../../types/crf';
+import type { ModuleProps, OtherAnswer, YesNo } from '../../types/crf';
 import type { SegmentOption } from '../../types/ui';
 
 const INCLUSION_OPTIONS: SegmentOption<'yes' | 'no'>[] = [
@@ -15,6 +15,8 @@ const EXCLUSION_OPTIONS: SegmentOption<'yes' | 'no'>[] = [
   { value: 'yes', label: 'Yes', tone: 'danger' },
   { value: 'no', label: 'No', tone: 'ok' },
 ];
+/** Sputum AFB: Yes / No / Not done (the test was not done; recorded, and it does not allow enrollment). */
+const WITH_NOT_DONE: SegmentOption<'yes' | 'no' | 'not_done'>[] = [...INCLUSION_OPTIONS, { value: 'not_done', label: 'Not done', tone: 'warn' }];
 
 export function Module2Eligibility({ participant, data, update, readOnly, errors }: ModuleProps<'m2'>) {
   const result = evaluateEligibility(data);
@@ -22,15 +24,24 @@ export function Module2Eligibility({ participant, data, update, readOnly, errors
   const renderGroup = (kind: 'inc' | 'exc' | 'oth', heading: string, help: string, criteria: (Criterion | OtherCriterion)[]) => {
     const others = data.others ?? {};
     const answers = kind === 'inc' ? data.inclusion : kind === 'exc' ? data.exclusion : others;
-    const setAnswer = (key: string, v: YesNo) =>
+    const setAnswer = (key: string, v: OtherAnswer) =>
       kind === 'inc'
-        ? update({ inclusion: { ...data.inclusion, [key]: v } })
+        ? update({ inclusion: { ...data.inclusion, [key]: yesNo(v) } })
         : kind === 'exc'
-          ? update({ exclusion: { ...data.exclusion, [key]: v } })
+          ? update({ exclusion: { ...data.exclusion, [key]: yesNo(v) } })
           : update({ others: { ...others, [key]: v } });
+    const yesNo = (v: OtherAnswer): YesNo => (v === 'not_done' ? '' : v);
     // Green for the answer that allows enrollment, red for the one that does not.
     const optionsFor = (c: Criterion | OtherCriterion) =>
-      kind === 'inc' ? INCLUSION_OPTIONS : kind === 'exc' ? EXCLUSION_OPTIONS : (c as OtherCriterion).need === 'yes' ? INCLUSION_OPTIONS : EXCLUSION_OPTIONS;
+      kind === 'inc'
+        ? INCLUSION_OPTIONS
+        : kind === 'exc'
+          ? EXCLUSION_OPTIONS
+          : (c as OtherCriterion).allowNotDone
+            ? WITH_NOT_DONE
+            : (c as OtherCriterion).need === 'yes'
+              ? INCLUSION_OPTIONS
+              : EXCLUSION_OPTIONS;
     return (
       <section aria-labelledby={`${kind}-heading`} className="rounded-2xl border border-line bg-white">
         <div className="border-b border-line px-4 py-3">
@@ -52,7 +63,7 @@ export function Module2Eligibility({ participant, data, update, readOnly, errors
                       <span className="mt-0.5 block text-xs text-ink-muted">Must be {(c as OtherCriterion).need === 'yes' ? 'Yes' : 'No'} to enroll</span>
                     )}
                   </p>
-                  <div className="mt-2 shrink-0 sm:mt-0 sm:w-44">
+                  <div className={`mt-2 shrink-0 sm:mt-0 ${optionsFor(c).length > 2 ? 'sm:w-72' : 'sm:w-44'}`}>
                     <SegmentedControl
                       options={optionsFor(c)}
                       value={answers[c.key] ?? ''}
@@ -105,7 +116,7 @@ export function Module2Eligibility({ participant, data, update, readOnly, errors
             {result.positiveExclusion.map((c) => (
               <li key={c.key}>Exclusion present: {c.label}</li>
             ))}
-            {result.failedOthers.map((c) => (
+            {result.failedOthers.filter((c) => data.others?.[c.key] !== 'not_done').map((c) => (
               <li key={c.key}>
                 {c.label}: must be {c.need === 'yes' ? 'Yes' : 'No'}
               </li>

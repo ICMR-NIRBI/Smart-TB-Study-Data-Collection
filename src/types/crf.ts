@@ -1,4 +1,6 @@
 export type YesNo = '' | 'yes' | 'no';
+/** An "Others" answer in Module 2: Yes / No, or Not done where the test may not have been done (sputum AFB). */
+export type OtherAnswer = YesNo | 'not_done';
 export type ModuleId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 export type DrugKey = 'R' | 'H' | 'Z' | 'E';
 export type Gender = '' | 'male' | 'female' | 'other';
@@ -20,7 +22,7 @@ export interface M2Data {
   inclusion: Record<string, YesNo>;
   exclusion: Record<string, YesNo>;
   /** Other screening checks (severe comorbidity, sputum AFB, catchment). */
-  others: Record<string, YesNo>;
+  others: Record<string, OtherAnswer>;
   investigatorName: string;
   signDate: string;
 }

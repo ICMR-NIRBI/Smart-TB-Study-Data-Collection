@@ -201,13 +201,21 @@ check('and gets a serial enrollment ID', /^\d{2,}$/.test(firstNo ?? ''), JSON.st
   check('locking Module 2 again keeps the same enrollment ID', r.status === 200 && r.json.participant.enrollmentId === firstNo, `${r.status} ${r.json.participant?.enrollmentId}`);
   check('the enrollment ID is in the audit trail', (await db.audit('participants', e2.uid)).some((x) => /enrollment_no/.test(x.changes)));
 
-  for (const [field, value, label] of [['severeComorbidity', 'yes', 'a severe comorbidity'], ['sputumAfb', 'no', 'a negative sputum AFB'], ['catchment', 'no', 'no catchment feasibility']]) {
+  for (const [field, value, label] of [['severeComorbidity', 'yes', 'a severe comorbidity'], ['sputumAfb', 'no', 'a negative sputum AFB'], ['catchment', 'no', 'no catchment feasibility'], ['sputumAfb', 'not_done', 'sputum AFB not done']]) {
     const x = await enroll(ro);
     await patch(ro, x.uid, 1, m1());
     await act(ro, x.uid, 1, { action: 'complete' });
     await patch(ro, x.uid, 2, { ...eligible, others: { ...eligible.others, [field]: value } });
     r = await act(pi, x.uid, 2, { action: 'complete' });
     check(`${label} is a screen failure, with no enrollment ID`, r.status === 200 && r.json.participant.data.m10.reason === 'screen_failure' && !r.json.participant.enrollmentId, `${r.status} ${JSON.stringify(r.json.participant?.data?.m10)} ${r.json.participant?.enrollmentId}`);
+  }
+  {
+    const x = await enroll(ro);
+    await patch(ro, x.uid, 1, m1());
+    await act(ro, x.uid, 1, { action: 'complete' });
+    await patch(ro, x.uid, 2, { ...eligible, others: { ...eligible.others, catchment: 'not_done' } });
+    r = await act(pi, x.uid, 2, { action: 'complete' });
+    check('"Not done" is only offered for sputum AFB', r.status === 422 && !!r.json.details?.['oth.catchment'], `${r.status} ${JSON.stringify(r.json)}`);
   }
   const third = await enroll(ro);
   await patch(ro, third.uid, 1, m1());

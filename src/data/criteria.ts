@@ -14,11 +14,13 @@ export const INCLUSION_CRITERIA: Criterion[] = [
 /** Other screening checks: each has one answer that allows enrollment. */
 export interface OtherCriterion extends Criterion {
   need: 'yes' | 'no';
+  /** Also offers "Not done" (stored as is; it does not allow enrollment). */
+  allowNotDone?: boolean;
 }
 
 export const OTHER_CRITERIA: OtherCriterion[] = [
   { key: 'severeComorbidity', label: 'Any severe comorbidity', need: 'no' },
-  { key: 'sputumAfb', label: 'Sputum AFB positive', need: 'yes' },
+  { key: 'sputumAfb', label: 'Sputum AFB positive', need: 'yes', allowNotDone: true },
   { key: 'catchment', label: 'Catchment feasible', need: 'yes' },
 ];
 

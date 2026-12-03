@@ -12,6 +12,7 @@ import type {
   ModuleMeta,
   Participant,
   TimepointEntry,
+  OtherAnswer,
   YesNo,
 } from '../types/crf';
 
@@ -68,7 +69,7 @@ export function emptyCrf(): CrfData {
     m2: {
       inclusion: Object.fromEntries(INCLUSION_CRITERIA.map((c) => [c.key, ''])) as Record<string, YesNo>,
       exclusion: Object.fromEntries(EXCLUSION_CRITERIA.map((c) => [c.key, ''])) as Record<string, YesNo>,
-      others: Object.fromEntries(OTHER_CRITERIA.map((c) => [c.key, ''])) as Record<string, YesNo>,
+      others: Object.fromEntries(OTHER_CRITERIA.map((c) => [c.key, ''])) as Record<string, OtherAnswer>,
       investigatorName: '',
       signDate: '',
     },

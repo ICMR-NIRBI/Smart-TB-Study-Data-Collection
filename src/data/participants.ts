@@ -12,6 +12,7 @@ import type {
   Participant,
   StaffUser,
   TimepointEntry,
+  OtherAnswer,
   YesNo,
 } from '../types/crf';
 
@@ -35,7 +36,7 @@ function screening(date: string, exclusionYes: string[] = []): CrfData['m2'] {
     exclusion: Object.fromEntries(
       EXCLUSION_CRITERIA.map((c) => [c.key, exclusionYes.includes(c.key) ? 'yes' : 'no']),
     ) as Record<string, YesNo>,
-    others: Object.fromEntries(OTHER_CRITERIA.map((c) => [c.key, c.need])) as Record<string, YesNo>,
+    others: Object.fromEntries(OTHER_CRITERIA.map((c) => [c.key, c.need])) as Record<string, OtherAnswer>,
     investigatorName: STAFF.demo.name,
     signDate: date,
   };
