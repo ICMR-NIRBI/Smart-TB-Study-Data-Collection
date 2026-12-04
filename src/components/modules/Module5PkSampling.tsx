@@ -150,7 +150,7 @@ export function Module5PkSampling({ participant, data, update, readOnly, errors 
           </div>
           <div>
             <dt className="font-semibold text-ink">Saliva</dt>
-            <dd className="text-ink-soft">Collect on cotton swab and blotting paper, stabilize with ascorbic acid, store at −80 °C.</dd>
+            <dd className="text-ink-soft">Collect saliva, stabilize with ascorbic acid, store at −80 °C.</dd>
           </div>
         </dl>
       </SectionCard>

@@ -12,7 +12,7 @@ export function imagePrefix(kind: 'BL' | 'PL', hours: number): string {
 
 export function isTimepointComplete(def: TimepointDef, e: TimepointEntry): boolean {
   if (!isValidTime(e.actual)) return false;
-  const saliva = e.salivaSwab && e.salivaPaper;
+  const saliva = e.salivaSwab;
   if (def.salivaOnly) return saliva;
   return (
     saliva &&
@@ -44,7 +44,7 @@ export function sampleCounters(m5: M5Data): SampleCounters {
   TIMEPOINTS.forEach((tp) => {
     const e = m5.timepoints[tp.key];
     if (!e) return;
-    if (e.salivaSwab && e.salivaPaper) saliva++;
+    if (e.salivaSwab) saliva++;
     if (!tp.salivaOnly) {
       if (e.blood) blood++;
       if (IMAGE_ID_PATTERN.test(e.bloodImg)) images++;

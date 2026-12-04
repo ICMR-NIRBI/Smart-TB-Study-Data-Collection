@@ -79,8 +79,8 @@ export interface TimepointEntry {
   bloodImg: string;
   plasma: boolean;
   plasmaImg: string;
+  /** "Saliva collected" (the key name is kept from the earlier swab + paper version). */
   salivaSwab: boolean;
-  salivaPaper: boolean;
   stabilizer: boolean;
   comments: string;
 }

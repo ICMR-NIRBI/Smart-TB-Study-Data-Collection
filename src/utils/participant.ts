@@ -34,7 +34,6 @@ export function emptyTimepoint(): TimepointEntry {
     plasma: false,
     plasmaImg: '',
     salivaSwab: false,
-    salivaPaper: false,
     stabilizer: false,
     comments: '',
   };

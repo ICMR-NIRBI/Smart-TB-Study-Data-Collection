@@ -61,7 +61,6 @@ function sampled(t0: string, upToHours: number, deviations: Record<string, numbe
         plasma: !tp.salivaOnly,
         plasmaImg: tp.salivaOnly ? '' : String(5200 + i * 3),
         salivaSwab: true,
-        salivaPaper: true,
         stabilizer: !tp.salivaOnly,
         comments: comments[tp.key] ?? '',
       };

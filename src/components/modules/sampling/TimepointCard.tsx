@@ -56,7 +56,7 @@ export function TimepointCard({ def, entry, t0, readOnly, errors, onChange, uid,
   const deviation = scheduled && isValidTime(entry.actual) ? timeDeviation(scheduled, entry.actual) : null;
   const deviated = deviation !== null && deviation > 10;
   const complete = isTimepointComplete(def, entry);
-  const started = !!entry.actual || entry.blood || entry.salivaSwab || entry.salivaPaper;
+  const started = !!entry.actual || entry.blood || entry.salivaSwab;
   const state: CardState = complete ? (deviated ? 'deviation' : 'complete') : deviated ? 'deviation' : started ? 'partial' : 'pending';
 
   const cardTone = anyError
@@ -170,8 +170,7 @@ export function TimepointCard({ def, entry, t0, readOnly, errors, onChange, uid,
                   </div>
                 )}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <CheckToggle label="Saliva swab collected" checked={entry.salivaSwab} onChange={(v) => onChange({ salivaSwab: v })} readOnly={readOnly} />
-                  <CheckToggle label="Saliva paper collected" checked={entry.salivaPaper} onChange={(v) => onChange({ salivaPaper: v })} readOnly={readOnly} />
+                  <CheckToggle label="Saliva collected" checked={entry.salivaSwab} onChange={(v) => onChange({ salivaSwab: v })} readOnly={readOnly} />
                 </div>
                 <TextAreaField
                   id={`${prefix}-comments`}
